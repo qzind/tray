@@ -77,6 +77,8 @@ public enum ArgValue {
         "tray.idle.javafx"),
     TRAY_DIALOG_ENDPOINT(PREFERENCES, "Headless mode only: Enable a custom endpoint for dialogs", null, null,
                          "tray.dialog.endpoint"),
+    TRAY_LOCALE(PREFERENCES, "Display language for the user interface, e.g. \"en\" or \"zh-CN\".  Requires a restart to take effect.", null, "en",
+                 "tray.locale"),
     SECURITY_FILE_ENABLED(PREFERENCES, "Enable/disable all File Communications features", null, true,
         "security.file.enabled"),
     SECURITY_FILE_STRICT(PREFERENCES, "Enable/disable signing requirements for File Communications features", null, true,

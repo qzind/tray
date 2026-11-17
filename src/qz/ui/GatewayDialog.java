@@ -8,6 +8,7 @@ import org.codehaus.jettison.json.JSONObject;
 import qz.auth.Request;
 import qz.common.Constants;
 import qz.common.Sluggable;
+import qz.i18n.I18n;
 import qz.ui.component.IconCache;
 import qz.ui.component.LinkLabel;
 import qz.ui.component.table.CertificateField;
@@ -38,11 +39,11 @@ import static qz.ui.component.table.CertificateField.*;
 public class GatewayDialog extends HeadlessDialog implements Themeable {
     private static final Logger log = LogManager.getLogger(GatewayDialog.class);
 
-    // Main dialog
-    private static final String BUTTON_ALLOW = "Allow";
-    private static final String BUTTON_BLOCK = "Block";
-    private static final String LINK_REQUEST_DETAILS = "View request details";
-    private static final String CHECKBOX_REMEMBER = Constants.REMEMBER_THIS_DECISION;
+    // Main dialog (per instance: resolved after App applies the bundled language)
+    private final String buttonAllow = I18n.get("allow");
+    private final String buttonBlock = I18n.get("block");
+    private final String linkRequestDetails = I18n.get("viewRequestDetails");
+    private final String checkboxRemember = I18n.get("rememberThisDecision");
 
     private final JDialog dialog;
     private final IconCache iconCache;
@@ -60,11 +61,11 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
     private Response response;
 
     // Confirm dialog
-    private static final String CONFIRM_BLOCK_TITLE = "Confirm";
+    private final String confirmBlockTitle = I18n.get("confirm");
     private String confirmBlockText;
 
     // Details dialog
-    private static final String DETAILS_DIALOG_TITLE = "Details";
+    private final String detailsDialogTitle = I18n.get("details");
     private JLabel verifiedLabel;
     private JLabel descriptionLabel;
     private LinkLabel certInfoLabel;
@@ -79,7 +80,7 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         this.description = "Description missing";
         this.response = Response.UNANSWERED;
         this.dialog = headless ? null : new JDialog(owner, title, true);
-        this.confirmDialog = headless ? null : new ConfirmDialog(null, CONFIRM_BLOCK_TITLE, iconCache);
+        this.confirmDialog = headless ? null : new ConfirmDialog(null, confirmBlockTitle, iconCache);
 
         if(!headless) {
             initComponents(owner);
@@ -100,9 +101,9 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         descriptionPanel.setBorder(new EmptyBorder(3, 3, 3, 3));
 
         JPanel optionsPanel = new JPanel();
-        allowButton = new JButton(BUTTON_ALLOW, iconCache.getIcon(IconCache.Icon.ALLOW_ICON));
+        allowButton = new JButton(buttonAllow, iconCache.getIcon(IconCache.Icon.ALLOW_ICON));
         allowButton.setMnemonic(KeyEvent.VK_A);
-        JButton blockButton = new JButton(BUTTON_BLOCK, iconCache.getIcon(IconCache.Icon.BLOCK_ICON));
+        JButton blockButton = new JButton(buttonBlock, iconCache.getIcon(IconCache.Icon.BLOCK_ICON));
         blockButton.setMnemonic(KeyEvent.VK_B);
         allowButton.addActionListener(buttonAction);
         blockButton.addActionListener(buttonAction);
@@ -115,13 +116,13 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
             JOptionPane.showMessageDialog(
                     dialog,
                     detailsDialog,
-                    DETAILS_DIALOG_TITLE,
+                    detailsDialogTitle,
                     JOptionPane.PLAIN_MESSAGE);
         });
 
         JPanel bottomPanel = new JPanel();
         bottomPanel.setLayout(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        rememberCheckbox = new JCheckBox(CHECKBOX_REMEMBER, false);
+        rememberCheckbox = new JCheckBox(checkboxRemember, false);
         rememberCheckbox.setMnemonic(KeyEvent.VK_R);
         rememberCheckbox.addActionListener(e -> allowButton.setEnabled(!rememberCheckbox.isSelected() || request.isVerified()));
         rememberCheckbox.setAlignmentX(RIGHT_ALIGNMENT);
@@ -181,7 +182,7 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
                                              description +
                                              "</p><strong>" + request.getValidityString() + "</strong>" +
                                              "</html>");
-            certInfoLabel.setText(LINK_REQUEST_DETAILS);
+            certInfoLabel.setText(linkRequestDetails);
             verifiedLabel.setIcon(iconCache.getIcon(icon));
             verifiedLabel.setToolTipText(iconToolTip);
             certInfoLabel.setForeground(detailColor);
@@ -206,9 +207,9 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         this.detailColor = request.isVerified() ? Constants.TRUSTED_COLOR : Constants.WARNING_COLOR;
 
         // Block confirmation dialog
-        this.confirmBlockText = String.format(Constants.BLOCK_SITES_CONFIRM,
-                                              request.hasCertificate() ?
-                                                              request.getCertName() : "");
+        this.confirmBlockText = I18n.format("blockSitesConfirm",
+                                            request.hasCertificate() ?
+                                                            request.getCertName() : "");
 
         if(headless) {
             try {
@@ -281,16 +282,16 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         mainFields.put("validity", request.toJson());
         mainFields.put("icon", base64icon);
         mainFields.put("button-allow", new JSONObject()
-                .put("value", BUTTON_ALLOW)
+                .put("value", buttonAllow)
         );
         mainFields.put("button-block", new JSONObject()
-                .put("value", BUTTON_BLOCK)
+                .put("value", buttonBlock)
         );
         mainFields.put("button-details", new JSONObject()
-                .put("value", LINK_REQUEST_DETAILS)
+                .put("value", linkRequestDetails)
         );
         mainFields.put("checkbox-remember", new JSONObject()
-                .put("value", CHECKBOX_REMEMBER)
+                .put("value", checkboxRemember)
                 .put("checked", request.isVerified())
         );
         allFields.put("main", mainFields);
@@ -299,8 +300,8 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         // Confirmation Dialog
         //
         LinkedHashMap<String, Object> blockConfirmFields = new LinkedHashMap<>();
-        blockConfirmFields.put("title", CONFIRM_BLOCK_TITLE);
-        blockConfirmFields.put("_hint", String.format("Only shown when both '%s' AND '%s' are selected", BUTTON_BLOCK, CHECKBOX_REMEMBER));
+        blockConfirmFields.put("title", confirmBlockTitle);
+        blockConfirmFields.put("_hint", String.format("Only shown when both '%s' AND '%s' are selected", buttonBlock, checkboxRemember));
         blockConfirmFields.put("description", confirmBlockText);
         allFields.put("confirm", blockConfirmFields);
 
@@ -308,9 +309,9 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         // Details
         //
         LinkedHashMap<String, Object> detailsFields = new LinkedHashMap<>();
-        detailsFields.put("title", DETAILS_DIALOG_TITLE);
+        detailsFields.put("title", detailsDialogTitle);
         detailsFields.put("_hint", String.format("Shown when '%s' is clicked. Possible 'class' values: %s",
-                                                 LINK_REQUEST_DETAILS,
+                                                 linkRequestDetails,
                                                  Sluggable.sluggedArrayString(FieldStyle.values())));
 
         //

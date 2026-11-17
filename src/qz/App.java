@@ -14,6 +14,7 @@ import qz.build.provision.params.Os;
 import qz.build.provision.params.Phase;
 import qz.common.Constants;
 import qz.common.PropertyHelper;
+import qz.i18n.I18n;
 import qz.installer.Installer;
 import qz.installer.certificate.CertificateManager;
 import qz.installer.certificate.ExpiryTask;
@@ -70,6 +71,9 @@ public class App {
         // Init user preferences
         userPrefs = new PropertyHelper(FileUtilities.USER_DIR + File.separator + Constants.PREFS_FILE + ".properties");
         userPrefs.remove(ArgValue.SECURITY_FILE_STRICT.getMatch()); // per https://github.com/qzind/tray/issues/1337
+
+        // Must precede any UI class loading, as the strings it feeds are static finals
+        I18n.setLocale(PrefsSearch.getString(ArgValue.TRAY_LOCALE, userPrefs, trayProperties));
 
         // Headless if turned on by user or unsupported by environment
         headless = parser.isHeadless() ||

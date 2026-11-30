@@ -648,20 +648,9 @@ public class PrintOptions {
                                 size = selected;
                             }
                         }
-                        case Media ignored -> { } // Tray-only selections use the accepted page format
                         default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
                     }
                 }
-            }
-        }
-
-        /** Uses the accepted page when the dialog returns no named paper. */
-        public void sync(PrintRequestAttributeSet attributeSet, PageFormat page) {
-            sync(attributeSet);
-
-            Media media = (Media)attributeSet.get(Media.class);
-            if (media != null && (!(media instanceof MediaSizeName mediaSizeName) || Size.from(mediaSizeName, units) == null)) {
-                size = Size.from(page, units);
             }
         }
     }
@@ -738,11 +727,6 @@ public class PrintOptions {
             return new Size(paper.getWidth() / pointsPerUnit, paper.getHeight() / pointsPerUnit, true);
         }
 
-        static Size from(PageFormat page, Unit unit) {
-            java.awt.print.Paper paper = page.getPaper();
-            double pointsPerUnit = 72d * unit.toInches();
-            return new Size(paper.getWidth() / pointsPerUnit, paper.getHeight() / pointsPerUnit, true);
-        }
     }
 
     /** Pixel page margins options */

@@ -162,7 +162,7 @@ public abstract class PrintPixel {
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
                 if(awt.printDialog(attributes)) {
-                    pxlOpts.sync(attributes, awt.getPageFormat(attributes));
+                    pxlOpts.sync(attributes);
                     output.setPrintService(awt.getPrintService());
                     yield true;
                 }

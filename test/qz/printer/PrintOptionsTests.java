@@ -9,9 +9,8 @@ import qz.utils.PrintingUtilities;
 
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.standard.MediaPrintableArea;
+import javax.print.attribute.standard.MediaSize;
 import javax.print.attribute.standard.MediaSizeName;
-import javax.print.attribute.standard.MediaTray;
-import java.awt.print.PageFormat;
 
 public class PrintOptionsTests {
     @DataProvider
@@ -20,15 +19,6 @@ public class PrintOptionsTests {
                 { "in", 8.5, 11.0 },
                 { "cm", 21.59, 27.94 },
                 { "mm", 215.9, 279.4 },
-        };
-    }
-
-    @DataProvider
-    public Object[][] customSizeUnits() {
-        return new Object[][] {
-                { "in", 4.0, 6.0 },
-                { "cm", 10.16, 15.24 },
-                { "mm", 101.6, 152.4 },
         };
     }
 
@@ -112,30 +102,32 @@ public class PrintOptionsTests {
     }
 
     @Test(dataProvider = "sizeUnits")
-    public void testAwtNamedSize(String units, double width, double height) throws Exception {
+    public void testAwtSize(String units, double width, double height) throws Exception {
         PrintOptions.Pixel options = createUnitOptions(units);
         HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
         attributes.add(MediaSizeName.NA_LETTER);
         attributes.add(new MediaPrintableArea(0.25f, 0.5f, 8f, 10f, MediaPrintableArea.INCH));
 
-        options.sync(attributes, createPage(4, 6));
+        options.sync(attributes);
 
         Assert.assertEquals(options.getSize().getWidth(), width, 0.01);
         Assert.assertEquals(options.getSize().getHeight(), height, 0.01);
         Assert.assertFalse(options.getSize().isCustom());
     }
 
-    @Test(dataProvider = "customSizeUnits")
-    public void testAwtCustomSize(String units, double width, double height) throws Exception {
-        PrintOptions.Pixel options = createUnitOptions(units);
+    @Test
+    public void testAwtDriverSize() throws Exception {
+        PrintOptions.Pixel options = createUnitOptions("in");
         HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
-        attributes.add(MediaTray.MAIN);
+        MediaSizeName driverSize = new DriverMediaSizeName();
+        new MediaSize(4, 6, MediaSize.INCH, driverSize);
+        attributes.add(driverSize);
 
-        options.sync(attributes, createPage(4, 6));
+        options.sync(attributes);
 
-        Assert.assertEquals(options.getSize().getWidth(), width, 0.01);
-        Assert.assertEquals(options.getSize().getHeight(), height, 0.01);
-        Assert.assertTrue(options.getSize().isCustom());
+        Assert.assertEquals(options.getSize().getWidth(), 4.0, 0.01);
+        Assert.assertEquals(options.getSize().getHeight(), 6.0, 0.01);
+        Assert.assertFalse(options.getSize().isCustom());
     }
 
     @Test(dataProvider = "sizeUnits")
@@ -184,12 +176,9 @@ public class PrintOptionsTests {
         return new PrintOptions(options, new PrintOutput(null), PrintingUtilities.Format.PDF).getPixelOptions();
     }
 
-    private PageFormat createPage(double width, double height) {
-        java.awt.print.Paper paper = new java.awt.print.Paper();
-        paper.setSize(width * 72, height * 72);
-
-        PageFormat page = new PageFormat();
-        page.setPaper(paper);
-        return page;
+    private static class DriverMediaSizeName extends MediaSizeName {
+        DriverMediaSizeName() {
+            super(1000);
+        }
     }
 }

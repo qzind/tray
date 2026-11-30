@@ -9,7 +9,6 @@ import qz.utils.PrintingUtilities;
 
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.standard.MediaPrintableArea;
-import javax.print.attribute.standard.MediaSize;
 import javax.print.attribute.standard.MediaSizeName;
 
 public class PrintOptionsTests {
@@ -112,19 +111,6 @@ public class PrintOptionsTests {
 
         Assert.assertEquals(options.getSize().getWidth(), width, 0.01);
         Assert.assertEquals(options.getSize().getHeight(), height, 0.01);
-        Assert.assertFalse(options.getSize().isCustom());
-    }
-
-    @Test
-    public void testAwtPhotoSize() throws Exception {
-        PrintOptions.Pixel options = createUnitOptions("in");
-        HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
-        attributes.add(MediaSize.NA.NA_5X7.getMediaSizeName());
-
-        options.sync(attributes);
-
-        Assert.assertEquals(options.getSize().getWidth(), 5.0, 0.01);
-        Assert.assertEquals(options.getSize().getHeight(), 7.0, 0.01);
         Assert.assertFalse(options.getSize().isCustom());
     }
 

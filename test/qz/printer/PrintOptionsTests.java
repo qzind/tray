@@ -119,7 +119,7 @@ public class PrintOptionsTests {
     public void testAwtDriverSize() throws Exception {
         PrintOptions.Pixel options = createUnitOptions("in");
         HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
-        MediaSizeName driverSize = new DriverMediaSizeName();
+        MediaSizeName driverSize = new DriverSizeName();
         new MediaSize(4, 6, MediaSize.INCH, driverSize);
         attributes.add(driverSize);
 
@@ -177,8 +177,8 @@ public class PrintOptionsTests {
     }
 
     // Models a driver-defined form since MediaSizeName's constructor is protected
-    private static class DriverMediaSizeName extends MediaSizeName {
-        DriverMediaSizeName() {
+    private static class DriverSizeName extends MediaSizeName {
+        DriverSizeName() {
             super(1000);
         }
     }

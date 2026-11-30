@@ -116,17 +116,15 @@ public class PrintOptionsTests {
     }
 
     @Test
-    public void testAwtDriverSize() throws Exception {
+    public void testAwtPhotoSize() throws Exception {
         PrintOptions.Pixel options = createUnitOptions("in");
         HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
-        MediaSizeName driverSize = new DriverSizeName();
-        new MediaSize(4, 6, MediaSize.INCH, driverSize);
-        attributes.add(driverSize);
+        attributes.add(MediaSize.NA.NA_5X7.getMediaSizeName());
 
         options.sync(attributes);
 
-        Assert.assertEquals(options.getSize().getWidth(), 4.0, 0.01);
-        Assert.assertEquals(options.getSize().getHeight(), 6.0, 0.01);
+        Assert.assertEquals(options.getSize().getWidth(), 5.0, 0.01);
+        Assert.assertEquals(options.getSize().getHeight(), 7.0, 0.01);
         Assert.assertFalse(options.getSize().isCustom());
     }
 
@@ -176,10 +174,4 @@ public class PrintOptionsTests {
         return new PrintOptions(options, new PrintOutput(null), PrintingUtilities.Format.PDF).getPixelOptions();
     }
 
-    // Models a driver-defined form since MediaSizeName's constructor is protected
-    private static class DriverSizeName extends MediaSizeName {
-        DriverSizeName() {
-            super(1000);
-        }
-    }
 }

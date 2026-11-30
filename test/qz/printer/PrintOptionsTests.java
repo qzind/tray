@@ -8,6 +8,7 @@ import org.testng.annotations.Test;
 import qz.utils.PrintingUtilities;
 
 import javax.print.attribute.HashPrintRequestAttributeSet;
+import javax.print.attribute.standard.MediaPrintableArea;
 import javax.print.attribute.standard.MediaSizeName;
 
 public class PrintOptionsTests {
@@ -104,6 +105,7 @@ public class PrintOptionsTests {
         PrintOptions.Pixel options = createUnitOptions(units);
         HashPrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
         attributes.add(MediaSizeName.NA_LETTER);
+        attributes.add(new MediaPrintableArea(0.25f, 0.5f, 8f, 10f, MediaPrintableArea.INCH));
 
         options.sync(attributes);
 

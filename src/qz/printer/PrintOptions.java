@@ -628,7 +628,6 @@ public class PrintOptions {
                     Copies.class,
                     PrinterResolution.class,
                     Media.class,
-                    MediaPrintableArea.class,
                     };
 
             for(Class<?> attribute : attributes) {
@@ -649,7 +648,6 @@ public class PrintOptions {
                                 size = selected;
                             }
                         }
-                        case MediaPrintableArea mediaPrintableArea -> Size.from(mediaPrintableArea, units);
                         default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
                     }
                 }
@@ -711,12 +709,6 @@ public class PrintOptions {
 
         // TODO: Make Size parsing non-null
         public boolean isInherited() { return inherited; }
-        
-        static Size from(MediaPrintableArea mediaPrintableArea, Unit unit) {
-            float x = mediaPrintableArea.getWidth(unit.getMediaSizeUnits());
-            float y = mediaPrintableArea.getHeight(unit.getMediaSizeUnits());
-            return new Size(x, y, true);
-        }
         
         static Size from(MediaSizeName mediaSizeName, Unit unit) {
             MediaSize mediaSize = MediaSize.getMediaSizeForName(mediaSizeName);

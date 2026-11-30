@@ -176,6 +176,7 @@ public class PrintOptionsTests {
         return new PrintOptions(options, new PrintOutput(null), PrintingUtilities.Format.PDF).getPixelOptions();
     }
 
+    // Models a driver-defined form since MediaSizeName's constructor is protected
     private static class DriverMediaSizeName extends MediaSizeName {
         DriverMediaSizeName() {
             super(1000);

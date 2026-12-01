@@ -222,7 +222,8 @@ public class LinuxAppLocator extends AppLocator {
                     String value = assignment[1];
                     if(name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
                         value = replaceKnownVariables(value, launcherVariables);
-                        if(value.matches("[A-Za-z0-9_./:-]+")) {
+                        boolean resolved = !value.contains("$") && !value.contains("`");
+                        if(resolved && (value.equals(lookFor) || Paths.get(value).isAbsolute())) {
                             launcherVariables.put(name, value);
                         }
                         continue;

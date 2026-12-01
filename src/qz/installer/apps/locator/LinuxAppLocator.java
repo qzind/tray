@@ -208,24 +208,45 @@ public class LinuxAppLocator extends AppLocator {
         return exePath;
     }
 
-    private Path parseScript(Path scriptPath, String lookFor) throws IOException {
+    Path parseScript(Path scriptPath, String lookFor) throws IOException {
+        Map<String,String> launcherVariables = new HashMap<>();
         // TODO: log.info("{} bin was expected but script found...  Reading...", appAlias.name());
         try(BufferedReader reader = new BufferedReader(new FileReader(scriptPath.toFile()))) {
             String line;
             while((line = reader.readLine()) != null) {
+                line = line.trim();
+                // Read literal NAME=value lines used by Debian's Chromium launcher
+                String[] assignment = line.split("=", 2);
+                if(assignment.length == 2) {
+                    String name = assignment[0];
+                    String value = assignment[1];
+                    if(name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                        value = replaceKnownVariables(value, launcherVariables);
+                        if(value.matches("[A-Za-z0-9_./-]+")) {
+                            launcherVariables.put(name, value);
+                        }
+                        continue;
+                    }
+                }
+
+                // Expand $NAME values before checking the exec path
+                line = replaceKnownVariables(line, launcherVariables);
                 if (line.startsWith("exec") && line.contains(lookFor)) {
                     String[] parts = line.split(" ");
                     // Get the app name after "exec"
                     if (parts.length > 1) {
                         log.info("Found a familiar line '{}', using '{}'", line, parts[1]);
                         Path exeCandidate = Paths.get(parts[1]);
-                        //String exec = parts[1];
-                        // Handle edge-case for esr release
+                        // Known variables are expanded above
+                        // Other launcher forms need their own handling such as
+                        // 1. name uses PATH
+                        // 2. ./name uses the process working directory
+                        // 3. $HERE/name may require shell commands
+                        // 4. exec -a changes token positions
                         if (!exeCandidate.isAbsolute()) {
                             log.warn("We expected '{}' to be a fully qualified path, but it's not.  What do we do?", exeCandidate);
-                            throw new UnsupportedEncodingException("FIXME FIXME FIXME");
-                            // FIXME Script doesn't contain the full path, go deeper
-                            // FIXME exec = Paths.get(dirName, exec).toFile().getCanonicalPath();
+                            throw new UnsupportedEncodingException("Unable to resolve executable '" + exeCandidate +
+                                    "' to an absolute path while parsing launcher '" + scriptPath + "'");
                         }
                         if (!exeCandidate.toFile().exists()) {
                             // Make sure it actually exists
@@ -240,6 +261,15 @@ public class LinuxAppLocator extends AppLocator {
             log.warn("An unexpected error occurred parsing '{}'", scriptPath);
         }
         return null;
+    }
+
+    private String replaceKnownVariables(String text, Map<String,String> launcherVariables) {
+        for(Map.Entry<String,String> variable : launcherVariables.entrySet()) {
+            String name = "$" + variable.getKey();
+            String value = variable.getValue();
+            text = text.replace(name, value);
+        }
+        return text;
     }
 
     /**

@@ -153,6 +153,10 @@ public abstract class PrintPixel {
         if (!pxlOpts.isShowDialog()) {
             return false;
         }
+        
+        if(SystemUtilities.isMac()) {
+            log.warn("Print settings on macOS do not propagate to the print dialog.");
+        }
 
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));

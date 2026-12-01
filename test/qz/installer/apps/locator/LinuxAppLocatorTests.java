@@ -16,7 +16,8 @@ public class LinuxAppLocatorTests {
 
     @BeforeMethod
     public void setUp() throws IOException {
-        tempDir = Files.createTempDirectory("qz-app-locator-");
+        // Resolve symlink ancestors to avoid false junction detection on macOS
+        tempDir = Files.createTempDirectory("qz-app-locator-").toRealPath();
     }
 
     @AfterMethod(alwaysRun = true)

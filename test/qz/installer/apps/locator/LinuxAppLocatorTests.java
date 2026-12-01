@@ -28,11 +28,13 @@ public class LinuxAppLocatorTests {
     public void testChromiumVariableLauncherPath() throws IOException {
         Path appDir = Files.createDirectory(tempDir.resolve("chromium"));
         Path executable = createTarget(appDir.resolve("chromium"));
+        // keep the fixture path portable on windows
+        String appRoot = tempDir.toString().replace('\\', '/');
         Path launcher = createLauncher("""
                 APPNAME=chromium
                 LIBDIR=%s/$APPNAME
                 exec $LIBDIR/$APPNAME $CHROMIUM_FLAGS "$@"
-                """.formatted(tempDir));
+                """.formatted(appRoot));
 
         Assert.assertEquals(locator.parseScript(launcher, "chromium"), executable);
     }

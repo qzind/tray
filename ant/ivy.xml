@@ -16,7 +16,7 @@
         <dependency name="${jetty.name}" org="${jetty.org}" conf="*->default" rev="${jetty.rev}"/>
         <dependency name="jetty-ee8-websocket-jetty-client" org="${jetty.org}.websocket" conf="*->default" rev="${jetty.rev}"/>
         <dependency name="jetty-ee8-websocket-jetty-server" org="${jetty.org}.websocket" conf="*->default" rev="${jetty.rev}">
-            <!-- QZ registers websocket mappings directly and does not scan web applications -->
+            <!-- We bind WebSocket classes directly; Annotation scanning is only needed for servers that discover endpoints automatically -->
             <exclude org="org.eclipse.jetty.ee8" module="jetty-ee8-annotations"/>
         </dependency>
 

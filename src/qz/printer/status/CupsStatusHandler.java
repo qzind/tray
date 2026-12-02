@@ -3,19 +3,21 @@ package qz.printer.status;
 import com.sun.jna.Pointer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
+import org.eclipse.jetty.util.Callback;
 import qz.printer.status.job.NativeJobStatus;
 
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 
 /**
  * Created by kyle on 4/27/17.
  */
-public class CupsStatusHandler extends HttpServlet {
+public class CupsStatusHandler extends Handler.Abstract {
     private static final Logger log = LogManager.getLogger(CupsStatusHandler.class);
 
     private static Cups cups = Cups.INSTANCE;
@@ -24,10 +26,20 @@ public class CupsStatusHandler extends HttpServlet {
     private HashMap<String, ArrayList<Status>> lastJobStatusMap = new HashMap<>();
 
     @Override
-    protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (request.getReader().readLine() != null) {
-            getNotifications();
+    public boolean handle(Request request, Response response, Callback callback) {
+        try(InputStream input = Request.asInputStream(request)) {
+            if(input.read() != -1) {
+                // finish reading the cups upload
+                input.transferTo(OutputStream.nullOutputStream());
+                getNotifications();
+            }
         }
+        catch(Exception e) {
+            callback.failed(e);
+            return true;
+        }
+        callback.succeeded();
+        return true;
     }
 
     private synchronized void getNotifications() {

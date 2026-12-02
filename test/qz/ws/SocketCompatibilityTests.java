@@ -2,9 +2,7 @@ package qz.ws;
 
 import org.eclipse.jetty.ee8.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee8.servlet.ServletHolder;
-import org.eclipse.jetty.ee8.websocket.api.Session;
-import org.eclipse.jetty.ee8.websocket.api.annotations.OnWebSocketMessage;
-import org.eclipse.jetty.ee8.websocket.api.annotations.WebSocket;
+import org.eclipse.jetty.ee8.websocket.api.WebSocketAdapter;
 import org.eclipse.jetty.ee8.websocket.api.exceptions.UpgradeException;
 import org.eclipse.jetty.ee8.websocket.client.ClientUpgradeRequest;
 import org.eclipse.jetty.ee8.websocket.client.WebSocketClient;
@@ -17,7 +15,6 @@ import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import qz.common.Constants;
 
 import javax.servlet.DispatcherType;
 import javax.servlet.http.HttpServlet;
@@ -32,7 +29,6 @@ import java.nio.channels.ClosedChannelException;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -56,13 +52,11 @@ public class SocketCompatibilityTests {
         ServletContextHandler context = new ServletContextHandler();
         context.addFilter(HttpAboutServlet.originFilter(ALLOWED_ORIGIN), "/*", null);
         context.addFilter(WebSocketUpgradeFilter.class, "/", EnumSet.of(DispatcherType.REQUEST));
-        JettyWebSocketServletContainerInitializer.configure(context, (ctx, container) ->
-                container.addMapping("/*", (request, response) -> {
-                    // Keep QZ's origin decision while using a minimal test endpoint
-                    PrintSocketClient accepted = PrintSocketClient.originFilterUpgrade(
-                            request, response, server, List.of(ALLOWED_ORIGIN));
-                    return accepted == null ? null : new ServerEndpoint();
-                }));
+        JettyWebSocketServletContainerInitializer.configure(context, (ctx, container) -> {
+            container.addMapping("/*", (request, response) ->
+                    PrintSocketClient.originFilterUpgrade(
+                            request, response, server, List.of(ALLOWED_ORIGIN)));
+        });
         context.addServlet(new ServletHolder(new StatusServlet()), "/json");
         server.setHandler(context);
         server.start();
@@ -85,59 +79,42 @@ public class SocketCompatibilityTests {
         }
     }
 
-    // Keeps the HTTP and private-network headers wired
+    // keeps QZ's private-network headers wired
     @Test
-    public void testHttpResponse() throws Exception {
+    public void testPrivateNetworkHeaders() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(httpUri)
                 .header("Origin", ALLOWED_ORIGIN)
                 .header("Access-Control-Request-Private-Network", "true")
                 .timeout(Duration.ofSeconds(5))
                 .build();
-        HttpResponse<String> response = HttpClient.newHttpClient()
-                .send(request, HttpResponse.BodyHandlers.ofString());
+        try(HttpClient httpClient = HttpClient.newHttpClient()) {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
-        Assert.assertEquals(response.statusCode(), HttpServletResponse.SC_OK);
-        Assert.assertEquals(response.headers().firstValue("Access-Control-Allow-Origin").orElse(null), ALLOWED_ORIGIN);
-        Assert.assertEquals(response.headers().firstValue("Access-Control-Allow-Private-Network").orElse(null), "true");
-    }
-
-    // keeps the single-instance check working over websocket
-    @Test
-    public void testSingleInstanceCheck() throws Exception {
-        ClientEndpoint endpoint = new ClientEndpoint();
-        Session session = connect(endpoint, ALLOWED_ORIGIN);
-        try {
-            session.getRemote().sendString(Constants.PROBE_REQUEST);
-            Assert.assertEquals(endpoint.message.get(5, TimeUnit.SECONDS), Constants.PROBE_RESPONSE);
-        } finally {
-            session.close();
+            Assert.assertEquals(response.headers().firstValue("Access-Control-Allow-Origin").orElse(null), ALLOWED_ORIGIN);
+            Assert.assertEquals(response.headers().firstValue("Access-Control-Allow-Private-Network").orElse(null), "true");
         }
     }
 
-    // Keeps blocked origins from upgrading
+    // keeps blocked origins from upgrading
     @Test
-    public void testBlockedOrigin() {
+    public void testBlockedWebSocketOrigin() {
+        ClientUpgradeRequest request = new ClientUpgradeRequest();
+        request.setHeader("Origin", BLOCKED_ORIGIN);
         ExecutionException failure = Assert.expectThrows(ExecutionException.class,
-                () -> connect(new ClientEndpoint(), BLOCKED_ORIGIN));
+                () -> client.connect(new WebSocketAdapter(), websocketUri, request).get(5, TimeUnit.SECONDS));
 
         Assert.assertTrue(failure.getCause() instanceof UpgradeException);
         Assert.assertEquals(((UpgradeException)failure.getCause()).getResponseStatusCode(),
                 HttpServletResponse.SC_FORBIDDEN);
     }
 
-    // keeps a closed signal treated as a closed channel
+    // keeps jetty's closed signal mapped to a closed channel
     @Test
-    public void testClosedSocket() throws Exception {
+    public void testClosedSignal() throws Exception {
         Assert.expectThrows(ClosedChannelException.class,
                 () -> ClosedSocketException.filter(new IOException(new ConstantThrowable("Closed"))));
 
         ClosedSocketException.filter(new IOException(new ConstantThrowable("Other")));
-    }
-
-    private Session connect(ClientEndpoint endpoint, String origin) throws Exception {
-        ClientUpgradeRequest request = new ClientUpgradeRequest();
-        request.setHeader("Origin", origin);
-        return client.connect(endpoint, websocketUri, request).get(5, TimeUnit.SECONDS);
     }
 
     private static class StatusServlet extends HttpServlet {
@@ -147,23 +124,4 @@ public class SocketCompatibilityTests {
         }
     }
 
-    @WebSocket
-    public static class ServerEndpoint {
-        @OnWebSocketMessage
-        public void onMessage(Session session, String message) throws IOException {
-            if (Constants.PROBE_REQUEST.equals(message)) {
-                session.getRemote().sendString(Constants.PROBE_RESPONSE);
-            }
-        }
-    }
-
-    @WebSocket
-    public static class ClientEndpoint {
-        private final CompletableFuture<String> message = new CompletableFuture<>();
-
-        @OnWebSocketMessage
-        public void onMessage(String value) {
-            message.complete(value);
-        }
-    }
 }

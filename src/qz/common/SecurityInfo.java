@@ -106,13 +106,21 @@ public class SecurityInfo {
 
         // Fallback to maven manifest information
         HashMap<String,String> mavenVersions = getMavenVersions();
-
-        String[] mavenLibs = {"jetty-ee8-servlet", "jetty-io", "jetty-ee8-websocket-jetty-common",
-                              "usb4java-javax", "java-semver", "commons-pool2",
-                              "jetty-ee8-websocket-jetty-server", "jettison", "commons-codec", "log4j-api", "log4j-core",
-                              "jetty-ee8-websocket-servlet", "jetty-http", "commons-lang3", "jetty-websocket-core-server",
-                              "jetty-servlet-api", "hid4java", "usb4java", "jetty-ee8-websocket-jetty-api", "jetty-util",
-                              "jetty-ee8-websocket-jetty-client", "commons-io", "jetty-security"};
+        
+        String[] mavenLibs = {
+                "commons-codec",
+                "commons-io",
+                "commons-lang3",
+                "commons-pool2",
+                "hid4java",
+                "java-semver",
+                "jettison",
+                "jetty-servlet-api",
+                "log4j-api",
+                "log4j-core",
+                "usb4java",
+                "usb4java-javax"
+        };
 
         for(String lib : mavenLibs) {
             libVersions.put(lib, mavenVersions.get(lib));

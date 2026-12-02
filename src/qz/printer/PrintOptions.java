@@ -642,12 +642,7 @@ public class PrintOptions {
                             density = resolution.getFeedResolution(units.getMediaSizeUnits());
                             crossDensity = resolution.getCrossFeedResolution(units.getMediaSizeUnits());
                         }
-                        case MediaSizeName mediaSizeName -> {
-                            Size selected = Size.from(mediaSizeName, units);
-                            if (selected != null) {
-                                size = selected;
-                            }
-                        }
+                        case MediaSizeName mediaSizeName -> size = Size.from(mediaSizeName, units);
                         default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
                     }
                 }

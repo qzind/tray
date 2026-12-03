@@ -1,19 +1,16 @@
 package qz.installer.apps.locator;
 
-import org.apache.commons.io.input.ReversedLinesFileReader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.installer.apps.AppVersionParser;
 import qz.utils.*;
+import qz.utils.linux.ScriptUtilities;
 
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class LinuxAppLocator extends AppLocator {
@@ -40,7 +37,7 @@ public class LinuxAppLocator extends AppLocator {
                     exePath = toRealPath(exePath);
 
                     if(FileUtilities.isShellScript(exePath)) {
-                        exePath = parseLauncher(exePath);
+                        exePath = ScriptUtilities.parseExec(exePath);
                     }
 
                     log.info("Assuming '{}' '{}' is installed: '{}'", appVariant.getVendor(), appVariant.getName(true), exePath);
@@ -260,55 +257,4 @@ public class LinuxAppLocator extends AppLocator {
 
         return builder.toString();
     }
-
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("\"([^\"]*)\"|(\\S+)");
-
-    private static List<String> splitQuotes(String line) {
-        List<String> tokens = new ArrayList<>();
-        Matcher matcher = TOKEN_PATTERN.matcher(line);
-
-        while (matcher.find()) {
-            // space delimited or double quotes
-            tokens.add(matcher.group(1) != null? matcher.group(1):matcher.group(2));
-        }
-        return tokens;
-    }
-
-    /**
-     * Attempts to parse the exec line from a launcher script
-     */
-    private Path parseLauncher(Path scriptPath) throws IOException {
-        try (ReversedLinesFileReader reader = ReversedLinesFileReader.builder()
-                .setPath(scriptPath)
-                .setCharset(StandardCharsets.UTF_8)
-                .get()) {
-            String line;
-            // read from bottom
-            while((line = reader.readLine()) != null) {
-                if (line.startsWith("exec")) {
-                    List<String> split = splitQuotes(line);
-                    if(split.size() > 1) {
-                        String exeVal = split.get(1);
-                        if(exeVal.contains("$")) {
-                            log.warn("Variable(s) found in exec, ignoring: '{}'", line);
-                        }
-                        log.info("Found a line '{}', using '{}'", line, exeVal);
-                        Path exePath = Paths.get(exeVal);
-                        if(!exePath.isAbsolute()) {
-                            Path resolvedPath = scriptPath.resolve(exePath);
-                            log.warn("Resolved relative path '{}' to absolute path '{}'", exePath, resolvedPath);
-                            exePath = resolvedPath;
-                        }
-                        exePath = exePath.normalize();
-                        if(exePath.toFile().exists()) {
-                            return exePath;
-                        }
-                    }
-                }
-            }
-        } catch(IOException ignore) {}
-        log.warn("An unexpected error occurred parsing exePath from script '{}', falling back to the original script", scriptPath);
-        return scriptPath;
-    }
-
 }

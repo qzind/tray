@@ -1125,9 +1125,7 @@ public class FileUtilities {
     public static boolean isShellScript(Path exePath) {
         try {
             String contentType = probeContentType(exePath);
-            // DEBUG REMOVE
-            log.debug("Content Type: {}", contentType);
-            return contentType != null && contentType.endsWith("/x-shellscript");
+            return contentType != null && (contentType.endsWith("/x-shellscript") || contentType.endsWith("/x-sh"));
         } catch(IOException e) {
             log.warn("Unexpected error occurred trying to probe the content type from '{}'", exePath, e);
         }

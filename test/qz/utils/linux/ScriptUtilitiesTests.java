@@ -11,8 +11,9 @@ public class ScriptUtilitiesTests {
     @DataProvider
     public Object[][] scripts() {
         return new Object[][]{
-                { "chromium.sh", "/usr/lib/chromium/chromium",},
-                { "firefox-snap.sh", "/snap/bin/firefox" }
+                { "chromium-debian.sh", "/usr/lib/chromium/chromium",},
+                { "firefox-snap.sh", "/snap/bin/firefox" },
+                { "firefox-ubuntu.sh", "/usr/lib/firefox/firefox" },
         };
     }
 

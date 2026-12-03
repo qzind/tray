@@ -97,6 +97,10 @@ public class ScriptUtilities {
             if (matcher.matches()) {
                 String name = matcher.group(1);
                 String rawValue = unquoteAndUnescape(matcher.group(2).trim());
+                if (rawValue.indexOf('`') >= 0) {
+                    log.debug("Skipping variable '{}' with unresolvable backtick substitution: {}", name, rawValue);
+                    continue;
+                }
                 // Later definitions overwrite earlier ones, matching standard script behavior
                 definitions.put(name, rawValue);
             }

@@ -25,6 +25,8 @@ public class AppLocatorTests {
 
     private final Installer installer = Installer.getInstance();
     private final HashMap<AppFamily,HashSet<ResolvedApp>> resolvedAppsCache = new HashMap<>();
+
+    // Closing out browsers on developer's workstations is taboo; We'll skip these unless instructed otherwise
     private static final boolean SPAWN_APPS = System.getenv("GITHUB_ACTIONS") != null ||
             System.getenv("SPAWN_APPS") != null;
 
@@ -62,23 +64,6 @@ public class AppLocatorTests {
     }
 
     @Test(dataProvider = "apps", priority = 2)
-    public void stoppedAppTests(AppFamily app) {
-        // A developer's workstation will likely have at least one app started
-        // but extremely unlikely to have all apps started.  Pass if
-        // at least one app is not started.
-        int foundAppCount = findResolvedApps(app).size();
-        HashMap<String,ResolvedApp> runningApps = AppLocator.getInstance().getRunningApps(findResolvedApps(app), null);
-        for(Map.Entry<String,ResolvedApp> runningApp : runningApps.entrySet()) {
-            String pid = runningApp.getKey();
-            ResolvedApp resolvedApp = runningApp.getValue();
-            log.info("[{}] found running as pid {} at '{}'", app, pid, resolvedApp.getExePath());
-        }
-        // An app can have multiple processes, dedupe
-        HashSet<ResolvedApp> uniqueApps = new HashSet<>(runningApps.values());
-        Assert.assertTrue(uniqueApps.size() < foundAppCount);
-    }
-
-    @Test(dataProvider = "apps", priority = 3)
     public void startAppTests(AppFamily app) {
         if(!SPAWN_APPS) throw new SkipException("Skipping per request");
         for (ResolvedApp resolvedApp : findResolvedApps(app)) {
@@ -92,7 +77,7 @@ public class AppLocatorTests {
         }
     }
 
-    @Test(dataProvider = "apps", priority = 4)
+    @Test(dataProvider = "apps", priority = 3)
     public void waitForApps(AppFamily app) {
         int ms = 200;
         boolean slept = true;
@@ -108,17 +93,33 @@ public class AppLocatorTests {
         }
     }
 
-    @Test(dataProvider = "apps", priority = 5)
+    @Test(dataProvider = "apps", priority = 4)
     public void findRunningAppsTests(AppFamily app) {
+        if(!SPAWN_APPS) throw new SkipException("Skipping per request");
+        HashSet<ResolvedApp> foundApps = findResolvedApps(app);
+        HashMap<String,ResolvedApp> runningApps = AppLocator.getInstance().getRunningApps(foundApps, null);
+        for(Map.Entry<String,ResolvedApp> runningApp : runningApps.entrySet()) {
+            String pid = runningApp.getKey();
+            ResolvedApp resolvedApp = runningApp.getValue();
+            log.info("[{}] found running as pid {} at '{}'", app, pid, resolvedApp.getExePath());
+        }
+
+        HashSet<ResolvedApp> uniqueRunningApps = new HashSet<>(runningApps.values());
+        Assert.assertEquals(uniqueRunningApps.size(), foundApps.size(), String.format("[%s] Unique running app count %s must be equal to found app count %s.", app.name(), runningApps.size(), foundApps.size()));
+    }
+
+    @Test(dataProvider = "apps", priority = 5)
+    public void stoppedAppTests(AppFamily app) {
         if(!SPAWN_APPS) throw new SkipException("Skipping per request");
         HashMap<String,ResolvedApp> runningApps = AppLocator.getInstance().getRunningApps(findResolvedApps(app), null);
         for(Map.Entry<String,ResolvedApp> runningApp : runningApps.entrySet()) {
             String pid = runningApp.getKey();
             ResolvedApp resolvedApp = runningApp.getValue();
             log.info("[{}] found running as pid {} at '{}'", app, pid, resolvedApp.getExePath());
+            ProcessHandle.of(Long.parseLong(pid)).ifPresent(ProcessHandle::destroy);
         }
-        int runningCount = new HashSet<>(runningApps.values()).size();
-        int foundCount = findResolvedApps(app).size();
-        Assert.assertEquals(foundCount, runningCount, String.format("[%s] Running app count %s must be equal to found app count %s.", app.name(), runningCount, foundCount));
+
+        // Make sure they all stopped
+        Assert.assertTrue(AppLocator.getInstance().getRunningApps(findResolvedApps(app), null).isEmpty(), String.format("No instances of %s should be running", app));
     }
 }

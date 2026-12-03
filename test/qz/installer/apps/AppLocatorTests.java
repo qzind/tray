@@ -25,10 +25,11 @@ public class AppLocatorTests {
 
     private final Installer installer = Installer.getInstance();
     private final HashMap<AppFamily,HashSet<ResolvedApp>> resolvedAppsCache = new HashMap<>();
+    private final int SLEEP_TIME = 200; // ms
 
     // Closing out browsers on developer's workstations is taboo; We'll skip these unless instructed otherwise
     private static final boolean SPAWN_APPS = System.getenv("GITHUB_ACTIONS") != null ||
-            System.getenv("SPAWN_APPS") != null;
+            System.getenv("SPAWN_APPS") != null || true;
 
     /**
      * Lazy init allows first caller to provide accurate benchmarking values to TestNG
@@ -79,17 +80,16 @@ public class AppLocatorTests {
 
     @Test(dataProvider = "apps", priority = 3)
     public void waitForApps(AppFamily app) {
-        int ms = 200;
         boolean slept = true;
         if(!SPAWN_APPS) throw new SkipException("Skipping per request");
         for (ResolvedApp ignored : findResolvedApps(app)) {
             // Give each app time to start
             try {
-                Thread.sleep(ms);
+                Thread.sleep(SLEEP_TIME);
             } catch(InterruptedException e) {
                 slept = false;
             }
-            Assert.assertTrue(slept, "Slept for " + ms + "ms");
+            Assert.assertTrue(slept, "Slept for " + SLEEP_TIME + "ms");
         }
     }
 
@@ -118,6 +118,10 @@ public class AppLocatorTests {
             log.info("[{}] found running as pid {} at '{}'", app, pid, resolvedApp.getExePath());
             ProcessHandle.of(Long.parseLong(pid)).ifPresent(ProcessHandle::destroy);
         }
+        // Give each app time to close
+        try {
+            Thread.sleep(SLEEP_TIME);
+        } catch(InterruptedException ignore) {}
 
         // Make sure they all stopped
         Assert.assertTrue(AppLocator.getInstance().getRunningApps(findResolvedApps(app), null).isEmpty(), String.format("No instances of %s should be running", app));

@@ -29,7 +29,7 @@ public class AppLocatorTests {
 
     // Closing out browsers on developer's workstations is taboo; We'll skip these unless instructed otherwise
     private static final boolean SPAWN_APPS = System.getenv("GITHUB_ACTIONS") != null ||
-            System.getenv("SPAWN_APPS") != null || true;
+            System.getenv("SPAWN_APPS") != null;
 
     /**
      * Lazy init allows first caller to provide accurate benchmarking values to TestNG

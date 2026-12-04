@@ -1,9 +1,9 @@
 # Agents
 
-Java Agent (`-javaagent`) shims to side-load into the JVM at app startup.
+Contains Java agent (`-javaagent`) shims to side-load into the JVM at app startup.
 
 > [!NOTE]
-> See also: [`java.instrument`: Starting an agent from the command line interface. (oracle.com)](https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html#starting-an-agent-from-the-command-line-interface-heading) 
+> _"Agents can transform classes in arbitrary ways at load time, transform modules, or transform the bytecode of methods of already loaded classes."_  [(oracle.com)](https://docs.oracle.com/en/java/javase/25/docs/api/java.instrument/java/lang/instrument/package-summary.html) 
 
 ---
 

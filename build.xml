@@ -75,6 +75,8 @@
                 <include name="**/**"/>
                 <exclude name="**/jlink/**"/>
                 <exclude name="**/dist/provision/**"/>
+                <!-- IntelliJ -->
+                <exclude name="**/production/**"/>
             </fileset>
         </delete>
     </target>

@@ -1121,4 +1121,14 @@ public class FileUtilities {
         }
         return true;
     }
+
+    public static boolean isShellScript(Path exePath) {
+        try {
+            String contentType = probeContentType(exePath);
+            return contentType != null && (contentType.endsWith("/x-shellscript") || contentType.endsWith("/x-sh"));
+        } catch(IOException e) {
+            log.warn("Unexpected error occurred trying to probe the content type from '{}'", exePath, e);
+        }
+        return false;
+    }
 }

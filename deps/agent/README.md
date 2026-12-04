@@ -1,4 +1,4 @@
-# Shims
+# Agents
 
 Java Agent (`-javaagent`) shims to side-load into the JVM at app startup.
 
@@ -9,11 +9,11 @@ Java Agent (`-javaagent`) shims to side-load into the JVM at app startup.
 
 ## Usage
 
-To include javaagent shim, drop it into the `deps/agent` directory and define the property for your platform.
+To include a javaagent shim, drop it into the `deps/agent` directory and define the property for your platform.
 
 * Apple: `apple.launch.agent`
 * Linux: `linux.launch.agent`
-* Windows: `linux.launch.agent`
+* Windows: `windows.launch.agent`
 
 Example: (`build.xml`)
 ```xml

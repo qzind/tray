@@ -74,6 +74,10 @@ public class SerialIO implements DeviceListener {
         return port != null && port.isOpened();
     }
 
+    public SerialOptions.PortSettings getPortSettings() {
+        return serialOpts.getPortSettings();
+    }
+
     public String processSerialEvent(SerialPortEvent event) {
         SerialOptions.ResponseFormat format = serialOpts.getResponseFormat();
 

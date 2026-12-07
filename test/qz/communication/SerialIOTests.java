@@ -53,4 +53,26 @@ public class SerialIOTests {
 
         Assert.assertEquals(actual, expected);
     }
+
+    @Test
+    public void testResponseOptionsWithoutPortSettings() throws Exception {
+        SerialOptions opts = new SerialOptions(new JSONObject("{\"rx\": {\"untilNewline\": true}}"), false);
+
+        Assert.assertNull(opts.getPortSettings());
+        Assert.assertTrue(opts.getResponseFormat().isBoundNewline());
+    }
+
+    @Test
+    public void testSendOptionsKeepOpenPortSettings() throws Exception {
+        SerialOptions.PortSettings open = new SerialOptions(new JSONObject("{\"baudRate\": \"115200\", \"encoding\": \"ISO-8859-1\"}"), true).getPortSettings();
+
+        SerialOptions rxOnly = new SerialOptions(new JSONObject("{\"rx\": {\"untilNewline\": true}}"), false, open);
+        Assert.assertNull(rxOnly.getPortSettings());
+        Assert.assertEquals(rxOnly.getResponseFormat().getEncoding(), StandardCharsets.ISO_8859_1);
+
+        SerialOptions encodingOnly = new SerialOptions(new JSONObject("{\"encoding\": \"UTF-16LE\", \"rx\": {}}"), false, open);
+        Assert.assertEquals(encodingOnly.getPortSettings().getEncoding(), StandardCharsets.UTF_16LE);
+        Assert.assertEquals(encodingOnly.getPortSettings().getBaudRate(), 115200);
+        Assert.assertEquals(encodingOnly.getResponseFormat().getEncoding(), StandardCharsets.UTF_16LE);
+    }
 }

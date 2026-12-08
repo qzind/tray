@@ -50,8 +50,9 @@ public class PrintSocketServer {
     private static boolean sniStrict;
     private static String wssHost;
     private static List<String> wssAllowedOrigins;
-
+    
     public static void runServer(CertificateManager certManager) throws InterruptedException, InvocationTargetException {
+        // TODO: Isolate certManager for easier unit tests
         SwingUtilities.invokeAndWait(() -> {
             PrintSocketServer.setTrayManager(new TrayManager());
         });
@@ -213,6 +214,10 @@ public class PrintSocketServer {
 
     public static Server getServer() {
         return server;
+    }
+
+    static void setServer(Server s) {
+        server = s;
     }
 
     public static AtomicBoolean getRunning() {

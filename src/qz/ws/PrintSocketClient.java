@@ -877,4 +877,8 @@ public class PrintSocketClient {
         }
         return false;
     }
+    
+    static HashMap<Integer, SocketConnection> getOpenConnections() {
+        return openConnections;
+    }
 }

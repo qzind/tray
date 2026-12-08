@@ -158,13 +158,14 @@ public abstract class PrintPixel {
 
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));
+            // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON 
             attributes.add(DialogTypeSelection.NATIVE);
         }
         
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
                 if(!SystemUtilities.isWindows()) {
-                    // FIXME: macOS + Linux require a custom print dialog
+                    // FIXME: QZ-33: macOS and Linux will select the wrong printer if PrintJob.printDialog() is used
                     yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
                 } else if(awt.printDialog(attributes)) {
                     pxlOpts.sync(attributes);

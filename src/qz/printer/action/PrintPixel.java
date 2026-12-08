@@ -7,10 +7,12 @@ import org.apache.logging.log4j.Logger;
 import org.codehaus.jettison.json.JSONObject;
 import qz.printer.PrintOptions;
 import qz.printer.PrintOutput;
+import qz.printer.PrintServiceMatcher;
 import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.print.PrintService;
+import javax.print.ServiceUI;
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.standard.*;
@@ -153,10 +155,6 @@ public abstract class PrintPixel {
         if (!pxlOpts.isShowDialog()) {
             return false;
         }
-        
-        if(SystemUtilities.isMac()) {
-            log.warn("Print settings on macOS do not propagate to the print dialog.");
-        }
 
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));
@@ -165,7 +163,10 @@ public abstract class PrintPixel {
         
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
-                if(awt.printDialog(attributes)) {
+                if(SystemUtilities.isMac() && manualPrintDialog(pxlOpts, awt, output, attributes)) {
+                    // FIXME: macOS requires a custom print dialog
+                    yield true; // We sync the attributes and PrintService in the helper
+                } else if(awt.printDialog(attributes)) {
                     pxlOpts.sync(attributes);
                     output.setPrintService(awt.getPrintService());
                     yield true;
@@ -188,6 +189,26 @@ public abstract class PrintPixel {
         if(!result) {
             throw new PrinterAbortException();
         }
+        return true;
+    }
+
+    /**
+     * Stop-gap for broken macOS print dialog behavior
+     */
+    public static boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+        PrintService[] printServices = PrintServiceMatcher.getNativePrinterList()
+                .values()
+                .stream()
+                .map(nativePrinter -> nativePrinter.getPrintService().value())
+                .toArray(PrintService[]::new);
+
+        // Positioning is hard due to lack of window dimensions, sorry ;(
+        PrintService selected = ServiceUI.printDialog(null, 100, 100, printServices, output.getPrintService(), null, attributes);
+        if (selected == null) {
+            return false;
+        }
+        pxlOpts.sync(attributes);
+        job.setPrintService(selected);
         return true;
     }
 

@@ -337,16 +337,18 @@ public class PrintSocketClient {
                 SerialUtilities.setupSerialPort(session, UID, connection, params);
                 break;
             case SERIAL_SEND_DATA: {
+                SerialIO serial = connection.getSerialPort(params.optString("port"));
+                SerialOptions.PortSettings current = serial == null? null:serial.getPortSettings();
+
                 SerialOptions opts = null;
                 //properties param is deprecated legacy here and will be overridden by options if provided
                 if (!params.isNull("properties")) {
-                    opts = new SerialOptions(params.optJSONObject("properties"), false);
+                    opts = new SerialOptions(params.optJSONObject("properties"), false, current);
                 }
                 if (!params.isNull("options")) {
-                    opts = new SerialOptions(params.optJSONObject("options"), false);
+                    opts = new SerialOptions(params.optJSONObject("options"), false, current);
                 }
 
-                SerialIO serial = connection.getSerialPort(params.optString("port"));
                 if (serial != null) {
                     serial.sendData(params, opts);
                     sendResult(session, UID, null);

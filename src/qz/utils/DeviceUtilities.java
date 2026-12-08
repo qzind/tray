@@ -11,6 +11,7 @@ import org.apache.logging.log4j.Logger;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /**
  * Utilities used by both Serial and USB/HID
@@ -58,14 +59,19 @@ public class DeviceUtilities {
     }
 
 
+    private static boolean hasHexPrefix(String convert) {
+        String prefix = convert.substring(0, 2).toLowerCase(Locale.ENGLISH);
+        return prefix.equals("0x") || prefix.equals("\\x") || prefix.equals("\\u");
+    }
+
     /**
      * Turn a string into a character byte array.
      * First attempting to take the entire string as a character literal (for non-printable unicode).
      */
     public static byte[] characterBytes(String convert, Charset charset) {
-        if (convert.length() > 2) {
+        if (convert.length() > 2 && hasHexPrefix(convert)) {
             try {
-                //try to interpret entire string as single char representation (such as "\u0000" or "0xFFFF")
+                //try to interpret entire string as single char representation (such as "\u0000", "\x00" or "0xFFFF")
                 char literal = (char)Integer.parseInt(convert.substring(2), 16);
                 return StringUtils.getBytesUtf8(String.valueOf(literal));
             }

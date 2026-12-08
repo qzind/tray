@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 public class SerialIOTests {
 
     private static class StubSerialPort extends SerialPort {
-        private final byte[] payload;
+        private byte[] payload;
 
         StubSerialPort(byte[] payload) {
             super("MOCK");
@@ -39,6 +39,12 @@ public class SerialIOTests {
         return io;
     }
 
+    private static void setPayload(SerialIO io, byte[] payload) throws Exception {
+        Field portField = SerialIO.class.getDeclaredField("port");
+        portField.setAccessible(true);
+        ((StubSerialPort)portField.get(io)).payload = payload;
+    }
+
     @Test
     public void testFixedWidthResponseUsesConfiguredEncoding() throws Exception {
         String expected = "caf\u00e9";
@@ -52,5 +58,18 @@ public class SerialIOTests {
         String actual = io.processSerialEvent(event);
 
         Assert.assertEquals(actual, expected);
+    }
+
+    @Test
+    public void testEmptyBoundedResponseDoesNotBlockLaterResponses() throws Exception {
+        JSONObject optsJson = new JSONObject("{\"rx\": {\"start\": \"0x02\", \"end\": \"0x0D\"}}");
+        SerialIO io = createSerialIO(new byte[] {0x02, 0x0D}, new SerialOptions(optsJson, true));
+
+        Assert.assertNull(io.processSerialEvent(new SerialPortEvent("MOCK", SerialPortEvent.RXCHAR, 2)));
+
+        byte[] next = {0x02, 'A', 'B', 'C', 0x0D};
+        setPayload(io, next);
+
+        Assert.assertEquals(io.processSerialEvent(new SerialPortEvent("MOCK", SerialPortEvent.RXCHAR, next.length)), "ABC");
     }
 }

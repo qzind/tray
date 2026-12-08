@@ -163,9 +163,9 @@ public abstract class PrintPixel {
         
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
-                if(!SystemUtilities.isWindows() && manualPrintDialog(pxlOpts, awt, output, attributes)) {
+                if(!SystemUtilities.isWindows()) {
                     // FIXME: macOS + Linux require a custom print dialog
-                    yield true; // We sync the attributes and PrintService in the helper
+                    yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
                 } else if(awt.printDialog(attributes)) {
                     pxlOpts.sync(attributes);
                     output.setPrintService(awt.getPrintService());

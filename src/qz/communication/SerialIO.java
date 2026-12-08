@@ -137,6 +137,11 @@ public class SerialIO implements DeviceListener {
                                     //also include the ending bytes
                                     copyLength += format.getBoundEnd().length;
                                 }
+
+                                if (copyLength == 0) {
+                                    //nothing to send, but consume it so it can't block the responses that follow
+                                    data.clearRange(startIdx, endIdx);
+                                }
                             }
                         } else if (format.getFixedWidth() > 0) {
                             //process as fixed length prefixed response

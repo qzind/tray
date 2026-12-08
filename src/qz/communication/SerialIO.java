@@ -1,7 +1,6 @@
 package qz.communication;
 
 import jssc.*;
-import org.apache.commons.codec.binary.StringUtils;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.apache.logging.log4j.LogManager;
@@ -199,7 +198,7 @@ public class SerialIO implements DeviceListener {
                         byte[] output = new byte[format.getFixedWidth()];
                         System.arraycopy(data.toByteArray(), 0, output, 0, format.getFixedWidth());
 
-                        response = StringUtils.newStringUtf8(output);
+                        response = new String(output, format.getEncoding());
                         data.clearRange(0, format.getFixedWidth());
                     }
                 } else {

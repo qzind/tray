@@ -1,11 +1,10 @@
 package qz.installer.apps.locator;
 
-import org.apache.commons.io.FilenameUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.installer.apps.AppVersionParser;
 import qz.utils.*;
-import qz.utils.linux.LinuxUtilities;
+import qz.utils.linux.ScriptUtilities;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -16,7 +15,6 @@ import java.util.stream.Collectors;
 
 public class LinuxAppLocator extends AppLocator {
     private static final Logger log = LogManager.getLogger(LinuxAppLocator.class);
-    private static final String[] RESTRICTED = { "/bin", "/usr/bin", "/usr/local/bin" };
     public static final Path FLATPAK_PATH = getFlatpakPath();
 
     public HashSet<ResolvedApp> locate(AppFamily appFamily) {
@@ -38,35 +36,21 @@ public class LinuxAppLocator extends AppLocator {
                     // Canonicalize (unless it's a snap)
                     exePath = toRealPath(exePath);
 
-                    // Short-circuit for firefox.sh and friends
-                    exePath = legacyDotShRemoval(exePath);
-
-                    if(isShellScript(exePath)) {
-                        exePath = parseScript(exePath, appVariant.getSlug());
-                    } else {
-                        log.info("Assuming '{}' '{}' is installed: '{}'", appVariant.getVendor(), appVariant.getName(true), exePath);
+                    if(FileUtilities.isShellScript(exePath)) {
+                        exePath = ScriptUtilities.parseExec(exePath);
                     }
 
-                    if(exePath == null) {
-                        log.info("'{}' '{}' was not found on this system.", appVariant.getVendor(), appVariant.getName(true));
-                        continue;
-                    }
+                    log.info("Assuming '{}' '{}' is installed: '{}'", appVariant.getVendor(), appVariant.getName(true), exePath);
 
                     String[] envHome = { "HOME=/tmp" }; // firefox --version 'sudo' workaround per https://stackoverflow.com/questions/52941623
                     String stdOut = ShellUtilities.executeRaw(envHome, exePath.toString(), "--version");
 
-                    ResolvedApp resolvedApp = new ResolvedApp(
+                    resolvedApps.add(new ResolvedApp(
                             appVariant,
                             getAppPath(exePath),
                             exePath,
                             AppVersionParser.parseStdOut(stdOut)
-                    );
-
-                    if(!isRestricted(resolvedApp)) {
-                        resolvedApps.add(resolvedApp);
-                    } else {
-                        log.warn("App path '{}' is restricted, skipping", resolvedApp.getAppPath());
-                    }
+                    ));
                 } catch(Exception e) {
                     log.warn("Something went wrong getting app info for '{}' '{}'", appVariant.getVendor(), appVariant.getName(true), e);
                 }
@@ -129,13 +113,6 @@ public class LinuxAppLocator extends AppLocator {
     }
 
     /**
-     * Detect apps whose paths that too near the root of the filesystem
-     */
-    private boolean isRestricted(ResolvedApp resolvedApp) {
-        return Arrays.stream(RESTRICTED).anyMatch(s -> resolvedApp.getAppPath().toString().equals(s));
-    }
-
-    /**
      * Match "/snap/" portion of /snap/bin/firefox
      */
     private boolean isSnap(Path exePath) {
@@ -160,25 +137,6 @@ public class LinuxAppLocator extends AppLocator {
         return exePath.getParent();
     }
 
-    private boolean isShellScript(Path exePath) {
-        try {
-            String contentType = FileUtilities.probeContentType(exePath);
-            if (contentType != null && contentType.endsWith("/x-shellscript")) {
-                if (LinuxUtilities.isFedora()) {
-                    // Firefox's script is full of variables and not parsable, fallback to /usr/lib64/$, etc
-                    log.info("Found shell script at {}, but we're on Fedora, so we'll look in some known locations instead.", exePath);
-                    // FIXME: continue;
-                    return false;
-                }
-                // Debian and Arch like to place a stub script directly in /usr/bin/
-                return true;
-            }
-        } catch(IOException e) {
-            log.warn("Unexpected error occurred trying to probe the content type from '{}'", exePath, e);
-        }
-        return false;
-    }
-
     /**
      * Expands symlinks to real paths, unless it's a snap
      */
@@ -189,57 +147,6 @@ public class LinuxAppLocator extends AppLocator {
             return exePath;
         }
         return realExePath;
-    }
-
-    /**
-     * Attempt to chomp off the <code>.sh</code> file extension and return.
-     * This technique was used by older Ubuntu + Firefox versions where 'firefox.sh' would be side-by-side 'firefox'
-     */
-    private Path legacyDotShRemoval(Path exePath) {
-        if(exePath.getFileName().toString().endsWith(".sh")) {
-            File exeFile = new File(FilenameUtils.removeExtension(exePath.toString()));
-            log.info("Found an '.sh' file: {}, removing file extension and investigating... {}", exePath, exeFile);
-            if(exeFile.exists()) {
-                return exeFile.toPath();
-            } else {
-                log.info("'{}' doesn't seem to exist.  That's OK, we'll parse the shell script '{}' instead...", exeFile, exePath);
-            }
-        }
-        return exePath;
-    }
-
-    private Path parseScript(Path scriptPath, String lookFor) throws IOException {
-        // TODO: log.info("{} bin was expected but script found...  Reading...", appAlias.name());
-        try(BufferedReader reader = new BufferedReader(new FileReader(scriptPath.toFile()))) {
-            String line;
-            while((line = reader.readLine()) != null) {
-                if (line.startsWith("exec") && line.contains(lookFor)) {
-                    String[] parts = line.split(" ");
-                    // Get the app name after "exec"
-                    if (parts.length > 1) {
-                        log.info("Found a familiar line '{}', using '{}'", line, parts[1]);
-                        Path exeCandidate = Paths.get(parts[1]);
-                        //String exec = parts[1];
-                        // Handle edge-case for esr release
-                        if (!exeCandidate.isAbsolute()) {
-                            log.warn("We expected '{}' to be a fully qualified path, but it's not.  What do we do?", exeCandidate);
-                            throw new UnsupportedEncodingException("FIXME FIXME FIXME");
-                            // FIXME Script doesn't contain the full path, go deeper
-                            // FIXME exec = Paths.get(dirName, exec).toFile().getCanonicalPath();
-                        }
-                        if (!exeCandidate.toFile().exists()) {
-                            // Make sure it actually exists
-                            //if(!(exeFile = new File(exec)).exists()) {
-                            log.warn("We found a valid path '{}', but it doesn't exist.  We'll keep looking...", exeCandidate);
-                        }
-                        return exeCandidate;
-                    }
-                }
-            }
-        } catch(IOException e) {
-            log.warn("An unexpected error occurred parsing '{}'", scriptPath);
-        }
-        return null;
     }
 
     /**
@@ -337,6 +244,7 @@ public class LinuxAppLocator extends AppLocator {
      *  Usage: patternPathAppender("firefox", "/usr/lib64");
      * </p>
      */
+    @SuppressWarnings("SameParameterValue")
     private static String patternPathAppender(String exeName, String ... prefixes) {
         // List needed for strict ordering
         StringBuilder builder = new StringBuilder();

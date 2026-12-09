@@ -84,8 +84,8 @@ public abstract class PrintPixel {
 
         float pageX = 0f;
         float pageY = 0f;
-        float pageW = (float)page.getWidth() / CONVERT;
-        float pageH = (float)page.getHeight() / CONVERT;
+        float pageW = (float)paper.getWidth() / CONVERT;
+        float pageH = (float)paper.getHeight() / CONVERT;
 
         //page size
         if (pxlOpts.getSize() != null && pxlOpts.getSize().getWidth() > 0 && pxlOpts.getSize().getHeight() > 0) {
@@ -110,7 +110,7 @@ public abstract class PrintPixel {
             page.setPaper(paper);
         } else {
             log.warn("Could not apply custom size, using printer default");
-            attributes.add(new MediaPrintableArea(0, 0, (float)page.getWidth() / 72f, (float)page.getHeight() / 72f, PrintOptions.Unit.INCH.getMediaSizeUnits()));
+            attributes.add(new MediaPrintableArea(0, 0, (float)paper.getWidth() / 72f, (float)paper.getHeight() / 72f, PrintOptions.Unit.INCH.getMediaSizeUnits()));
         }
 
         log.trace("{}", Arrays.toString(attributes.toArray()));
@@ -210,6 +210,7 @@ public abstract class PrintPixel {
         }
         pxlOpts.sync(attributes);
         job.setPrintService(selected);
+        output.setPrintService(selected);
         return true;
     }
 

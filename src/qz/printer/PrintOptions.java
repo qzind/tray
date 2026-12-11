@@ -297,19 +297,15 @@ public class PrintOptions {
                     catch(JSONException e) { LoggerUtilities.optionWarn(log, "double", "margins.left", subMargins.opt("left")); }
                 }
             } else {
-                Object margins = configOpts.opt("margins");
-                switch(margins) {
-                    case Boolean auto:
-                        m.auto = auto;
-                        break;
-                    case String auto:
-                        m.auto = auto.equals("auto");
-                        break;
-                    case Double all:
-                        m.setAll(all);
-                        break;
-                    default:
-                        LoggerUtilities.optionWarn(log, "double|boolean|string", "margins", configOpts.opt("margins"));
+                try { m.setAll(configOpts.getDouble("margins")); }
+                catch(JSONException ignore1) {
+                    try {m.auto = configOpts.getBoolean("margins");}
+                    catch(JSONException ignore2) {
+                        try {m.auto = "auto".equals(configOpts.getString("margins"));}
+                        catch(JSONException ignore3) {
+                            LoggerUtilities.optionWarn(log, "double|boolean|string", "margins", configOpts.opt("margins"));
+                        }
+                    }
                 }
             }
 

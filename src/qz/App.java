@@ -72,7 +72,7 @@ public class App {
         userPrefs = new PropertyHelper(FileUtilities.USER_DIR + File.separator + Constants.PREFS_FILE + ".properties");
         userPrefs.remove(ArgValue.SECURITY_FILE_STRICT.getMatch()); // per https://github.com/qzind/tray/issues/1337
 
-        // Must precede any UI class loading, as the strings it feeds are static finals
+        // Resolved once here; a language change takes effect on the next launch
         I18n.setLocale(PrefsSearch.getString(ArgValue.TRAY_LOCALE, userPrefs, trayProperties));
 
         // Headless if turned on by user or unsupported by environment

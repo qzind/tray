@@ -301,7 +301,7 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         //
         LinkedHashMap<String, Object> blockConfirmFields = new LinkedHashMap<>();
         blockConfirmFields.put("title", confirmBlockTitle);
-        blockConfirmFields.put("_hint", String.format("Only shown when both '%s' AND '%s' are selected", buttonBlock, checkboxRemember));
+        blockConfirmFields.put("_hint", "Only shown when both 'button-block' AND 'checkbox-remember' are selected");
         blockConfirmFields.put("description", confirmBlockText);
         allFields.put("confirm", blockConfirmFields);
 
@@ -310,8 +310,7 @@ public class GatewayDialog extends HeadlessDialog implements Themeable {
         //
         LinkedHashMap<String, Object> detailsFields = new LinkedHashMap<>();
         detailsFields.put("title", detailsDialogTitle);
-        detailsFields.put("_hint", String.format("Shown when '%s' is clicked. Possible 'class' values: %s",
-                                                 linkRequestDetails,
+        detailsFields.put("_hint", String.format("Shown when 'button-details' is clicked. Possible 'class' values: %s",
                                                  Sluggable.sluggedArrayString(FieldStyle.values())));
 
         //

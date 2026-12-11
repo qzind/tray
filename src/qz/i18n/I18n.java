@@ -10,9 +10,8 @@ import java.util.ResourceBundle;
 /**
  * Startup-time lookup of user interface strings, backed by <code>qz/i18n/messages*.properties</code>.
  *
- * The locale is resolved once via {@link #setLocale} rather than tracked live, because most of the
- * strings it feeds are <code>static final</code> fields that are evaluated when their class loads.
- * Changing the language therefore takes effect on the next launch.
+ * The locale is resolved once via {@link #setLocale} rather than tracked live, so a language change
+ * takes effect on the next launch.
  */
 public class I18n {
     private static final Logger log = LogManager.getLogger(I18n.class);
@@ -26,24 +25,29 @@ public class I18n {
     private I18n() {}
 
     /**
-     * @param languageTag BCP-47 tag such as "en" or "zh-CN"; blank, unrecognized or unbundled tags keep English
+     * Selects a bundled locale, or resets to English for blank, unrecognized or unbundled tags.
+     * @param languageTag BCP-47 tag such as "en" or "zh-CN"
      */
     public static void setLocale(String languageTag) {
         if(languageTag == null || languageTag.isBlank()) {
+            reset();
             return;
         }
         Locale parsed = Locale.forLanguageTag(languageTag.trim());
         if(parsed.getLanguage().isEmpty()) {
-            log.warn("Unrecognized language \"" + languageTag + "\", keeping " + locale);
+            log.warn("Unrecognized language \"" + languageTag + "\", using " + DEFAULT_LOCALE);
+            reset();
             return;
         }
         ResourceBundle found = lookup(parsed);
         if(found == null) {
+            reset();
             return;
         }
         // A locale-specific bundle reports its own language; the base bundle reports none
         if(found.getLocale().getLanguage().isEmpty() && !parsed.getLanguage().equals(DEFAULT_LOCALE.getLanguage())) {
-            log.warn("No " + parsed + " strings bundled, keeping " + DEFAULT_LOCALE);
+            log.warn("No " + parsed + " strings bundled, using " + DEFAULT_LOCALE);
+            reset();
             return;
         }
         locale = parsed;
@@ -71,7 +75,12 @@ public class I18n {
     }
 
     public static String format(String key, Object ... args) {
-        return String.format(get(key), args);
+        return String.format(locale, get(key), args);
+    }
+
+    private static void reset() {
+        locale = DEFAULT_LOCALE;
+        bundle = lookup(DEFAULT_LOCALE);
     }
 
     /**

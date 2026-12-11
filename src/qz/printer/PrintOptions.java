@@ -297,8 +297,20 @@ public class PrintOptions {
                     catch(JSONException e) { LoggerUtilities.optionWarn(log, "double", "margins.left", subMargins.opt("left")); }
                 }
             } else {
-                try { m.setAll(configOpts.getDouble("margins")); }
-                catch(JSONException e) { LoggerUtilities.optionWarn(log, "double", "margins", configOpts.opt("margins")); }
+                Object margins = configOpts.opt("margins");
+                switch(margins) {
+                    case Boolean auto:
+                        m.auto = auto;
+                        break;
+                    case String auto:
+                        m.auto = auto.equals("auto");
+                        break;
+                    case Double all:
+                        m.setAll(all);
+                        break;
+                    default:
+                        LoggerUtilities.optionWarn(log, "double|boolean|string", "margins", configOpts.opt("margins"));
+                }
             }
 
             psOptions.margins = m;
@@ -646,6 +658,7 @@ public class PrintOptions {
         private double right = 0;   //Right page margin
         private double bottom = 0;  //Bottom page margin
         private double left = 0;    //Left page margin
+        boolean auto = false;
 
         private void setAll(double margin) {
             top = margin;
@@ -654,6 +667,9 @@ public class PrintOptions {
             left = margin;
         }
 
+        public boolean isAuto() {
+            return this.auto;
+        }
 
         public double top() {
             return top;

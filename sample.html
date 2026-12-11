@@ -555,6 +555,8 @@
                                                 (
                                                 <label for="pxlMarginsActive" class="inline">Individual:</label>
                                                 <input type="checkbox" id="pxlMarginsActive" onclick="checkGroupActive('pxlMarginsActive', 'pxlMarginsGroup', 'pxlMargins');">
+                                                <label for="pxlMarginsAuto" class="inline">Auto:</label>
+                                                <input type="checkbox" id="pxlMarginsAuto" onclick="$('#pxlMarginsGroup').toggle(!isChecked($(this))); $('#pxlMargins').toggle(!isChecked($(this)));">
                                                 )
                                                 <input type="number" step="any" id="pxlMargins" class="form-control" />
                                             </div>
@@ -3322,7 +3324,9 @@
         }
 
         var pxlMargins = includedValue($("#pxlMargins"));
-        if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
+        if (isChecked($("#pxlMarginsAuto"))) {
+            pxlMargins = "auto";
+        } else if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
             pxlMargins = {
                 top: $("#pxlMarginsTop").val(),
                 right: $("#pxlMarginsRight").val(),

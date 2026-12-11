@@ -226,7 +226,14 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         PrintOptions.Pixel pxlOpts = options.getPixelOptions();
         Scaling scale = (pxlOpts.isScaleContent()? Scaling.SCALE_TO_FIT:Scaling.ACTUAL_SIZE);
 
-        PrintRequestAttributeSet attributes = applyDefaultSettings(pxlOpts, job.getPageFormat(null), (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null));
+        PageFormat defaults = job.getPageFormat(null);
+        Media[] supported = (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null);
+        PrintRequestAttributeSet attributes;
+        if (pxlOpts.isShowDialog()) {
+            attributes = super.applyDefaultSettings(pxlOpts, defaults, supported);
+        } else {
+            attributes = applyDefaultSettings(pxlOpts, defaults, supported);
+        }
         if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
             // A job-wide printable area would override the paper and margins assigned to each PDF page
             attributes.remove(MediaPrintableArea.class);
@@ -293,9 +300,16 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
                         log.info("Adjusting orientation to print landscape PDF source");
                         page.setOrientation(PrintOptions.Orientation.LANDSCAPE.getAsOrientFormat());
                     }
-                } else if (SystemUtilities.isMac() && pxlOpts.getOrientation() == PrintOptions.Orientation.REVERSE_LANDSCAPE) {
+                } else if (pxlOpts.getOrientation() != PrintOptions.Orientation.PORTRAIT) {
+                    //flip imageable area dimensions when in landscape
+                    Paper repap = page.getPaper();
+                    repap.setImageableArea(repap.getImageableX(), repap.getImageableY(), repap.getImageableHeight(), repap.getImageableWidth());
+                    page.setPaper(repap);
+
                     //reverse fix for OSX
-                    pd.setRotation(pd.getRotation() + 180);
+                    if (SystemUtilities.isMac() && pxlOpts.getOrientation() == PrintOptions.Orientation.REVERSE_LANDSCAPE) {
+                        pd.setRotation(pd.getRotation() + 180);
+                    }
                 }
             }
 

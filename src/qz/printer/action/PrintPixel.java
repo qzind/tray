@@ -7,9 +7,12 @@ import org.apache.logging.log4j.Logger;
 import org.codehaus.jettison.json.JSONObject;
 import qz.printer.PrintOptions;
 import qz.printer.PrintOutput;
+import qz.printer.PrintServiceMatcher;
 import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
+import javax.print.PrintService;
+import javax.print.ServiceUI;
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.standard.*;
@@ -19,6 +22,7 @@ import java.awt.image.ColorModel;
 import java.awt.image.IndexColorModel;
 import java.awt.print.PageFormat;
 import java.awt.print.Paper;
+import java.awt.print.PrinterAbortException;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.io.IOException;
@@ -142,6 +146,72 @@ public abstract class PrintPixel {
                 job.print(attributes);
             }
         }
+    }
+    
+    /**
+     * Conditionally raises the native OS print dialog
+     */
+    protected boolean showPrintDialog(PrintOptions.Pixel pxlOpts, Object printerJob, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+        if (!pxlOpts.isShowDialog()) {
+            return false;
+        }
+
+        if(attributes != null) {
+            attributes.add(new Copies(pxlOpts.getCopies()));
+            // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON 
+            attributes.add(DialogTypeSelection.NATIVE);
+        }
+        
+        boolean result = switch(printerJob) {
+            case PrinterJob awt -> {
+                if(SystemUtilities.isMac()) {
+                    // FIXME: QZ-33: macOS will select the wrong printer if PrintJob.printDialog() is used
+                    yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
+                } else if(awt.printDialog(attributes)) {
+                    pxlOpts.sync(attributes);
+                    output.setPrintService(awt.getPrintService());
+                    yield true;
+                }
+                yield false;
+            }
+            case javafx.print.PrinterJob jfx -> {
+                if(jfx.showPrintDialog(null)) {
+                    pxlOpts.sync(jfx.getJobSettings());
+                    output.setPrintService(jfx.getPrinter());
+                    yield true;
+                }
+                yield false;
+            }
+            default -> {
+                log.error("Cannot raise print dialog from {}", pxlOpts.getClass().getName());
+                yield false;
+            }
+        };
+        if(!result) {
+            throw new PrinterAbortException();
+        }
+        return true;
+    }
+
+    /**
+     * Stop-gap for broken macOS print dialog behavior
+     */
+    public static boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+        PrintService[] printServices = PrintServiceMatcher.getNativePrinterList()
+                .values()
+                .stream()
+                .map(nativePrinter -> nativePrinter.getPrintService().value())
+                .toArray(PrintService[]::new);
+
+        // Positioning is hard due to lack of window dimensions, sorry ;(
+        PrintService selected = ServiceUI.printDialog(null, 100, 100, printServices, output.getPrintService(), null, attributes);
+        if (selected == null) {
+            return false;
+        }
+        pxlOpts.sync(attributes);
+        job.setPrintService(selected);
+        output.setPrintService(selected);
+        return true;
     }
 
     /**

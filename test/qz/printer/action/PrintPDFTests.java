@@ -14,6 +14,8 @@ import qz.printer.PrintOutput;
 import qz.printer.action.pdf.BookBundle;
 import qz.utils.PrintingUtilities;
 
+import javax.print.attribute.PrintRequestAttributeSet;
+import javax.print.attribute.standard.MediaPrintableArea;
 import java.awt.print.Book;
 import java.awt.print.PageFormat;
 import java.awt.print.Paper;
@@ -96,6 +98,29 @@ public class PrintPDFTests {
         Assert.assertEquals(paper.getImageableY(), 18, DELTA);
         Assert.assertEquals(paper.getImageableWidth(), 252, DELTA);
         Assert.assertEquals(paper.getImageableHeight(), 396, DELTA);
+    }
+
+    @Test
+    public void testUnattendedLandscapeMargins() throws Exception {
+        JSONObject margins = new JSONObject()
+                .put("top", 0.25)
+                .put("right", 0.5)
+                .put("bottom", 0.75)
+                .put("left", 1);
+        JSONObject options = new JSONObject()
+                .put("margins", margins)
+                .put("orientation", "landscape");
+        PrintOptions printOptions = new PrintOptions(options, new PrintOutput(null), PrintingUtilities.Format.PDF);
+        PageFormat format = applySize(new PDPage(new PDRectangle(288, 432)));
+
+        PrintRequestAttributeSet attributes = new PrintPDF().applyDefaultSettings(printOptions.getPixelOptions(), format, null);
+        MediaPrintableArea area = (MediaPrintableArea)attributes.get(MediaPrintableArea.class);
+
+        Assert.assertEquals(format.getOrientation(), PageFormat.LANDSCAPE);
+        Assert.assertEquals(area.getX(MediaPrintableArea.INCH), 1, DELTA);
+        Assert.assertEquals(area.getY(MediaPrintableArea.INCH), 0.25, DELTA);
+        Assert.assertEquals(area.getWidth(MediaPrintableArea.INCH), 4.5, DELTA);
+        Assert.assertEquals(area.getHeight(MediaPrintableArea.INCH), 3, DELTA);
     }
 
     @Test

@@ -226,7 +226,14 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         PrintOptions.Pixel pxlOpts = options.getPixelOptions();
         Scaling scale = (pxlOpts.isScaleContent()? Scaling.SCALE_TO_FIT:Scaling.ACTUAL_SIZE);
 
-        PrintRequestAttributeSet attributes = applyDefaultSettings(pxlOpts, job.getPageFormat(null), (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null));
+        PageFormat defaults = job.getPageFormat(null);
+        Media[] supported = (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null);
+        PrintRequestAttributeSet attributes;
+        if (pxlOpts.isShowDialog()) {
+            attributes = super.applyDefaultSettings(pxlOpts, defaults, supported);
+        } else {
+            attributes = applyDefaultSettings(pxlOpts, defaults, supported);
+        }
         if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
             // A job-wide printable area would override the paper and margins assigned to each PDF page
             attributes.remove(MediaPrintableArea.class);
@@ -237,6 +244,7 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
             log.warn("MacOS and Java < 1.8.0u202 cannot use attributes with PDF prints, disabling");
             attributes.clear();
         }
+        boolean prompted = showPrintDialog(pxlOpts, job, output, attributes);
 
         RenderingHints hints = new RenderingHints(buildRenderingHints(pxlOpts.getDithering(), pxlOpts.getInterpolation()));
         double useDensity = pxlOpts.getDensity();
@@ -254,11 +262,16 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         BookBundle bundle = new BookBundle();
 
         for(PDDocument doc : printables) {
-            PageFormat page = job.getPageFormat(null);
-            if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
-                applyInheritedSize(page, doc.getPage(0));
+            PageFormat page;
+            if (prompted) {
+                page = job.getPageFormat(attributes);
+            } else {
+                page = job.getPageFormat(null);
+                if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
+                    applyInheritedSize(page, doc.getPage(0));
+                }
+                applyDefaultSettings(pxlOpts, page, output.getSupportedMedia());
             }
-            applyDefaultSettings(pxlOpts, page, output.getSupportedMedia());
 
             //trick pdfbox into an alternate doc size if specified
             if (docWidth > 0 || docHeight > 0) {

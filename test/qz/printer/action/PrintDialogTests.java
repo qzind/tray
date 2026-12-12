@@ -16,7 +16,7 @@ public class PrintDialogTests {
     public void testSyncedCopies() throws Exception {
         PrintOptions.Pixel options = options(2);
         PrintRequestAttributeSet attributes = attributes(3);
-        options.sync(attributes, null);
+        options.sync(attributes);
 
         Assert.assertEquals(options.getCopies(), 3);
     }

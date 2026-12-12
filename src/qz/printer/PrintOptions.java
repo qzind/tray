@@ -615,13 +615,12 @@ public class PrintOptions {
             orientation = Orientation.from(jobSettings.getPageLayout());
             copies = jobSettings.getCopies();
             size = Size.from(jobSettings.getPageLayout().getPaper(), units);
-            margins = Margins.from(jobSettings.getPageLayout());
         }
 
         /**
          * Copies PrintRequestAttributeSet entries from showPrintDialog() back to PrintOptions.Pixel
          */
-        public void sync(PrintRequestAttributeSet attributeSet, PrinterJob printerJob) {
+        public void sync(PrintRequestAttributeSet attributeSet) {
             Class<?>[] attributes = {
                     Chromaticity.class,
                     Sides.class,
@@ -629,7 +628,6 @@ public class PrintOptions {
                     Copies.class,
                     PrinterResolution.class,
                     Media.class,
-                    MediaPrintableArea.class,
                     };
 
             for(Class<?> attribute : attributes) {
@@ -645,7 +643,6 @@ public class PrintOptions {
                             crossDensity = resolution.getCrossFeedResolution(units.getMediaSizeUnits());
                         }
                         case MediaSizeName mediaSizeName -> size = Size.from(mediaSizeName, units);
-                        case MediaPrintableArea mediaPrintableArea -> margins = Margins.from(mediaPrintableArea, (MediaSizeName)attributeSet.get(Media.class), units);
                         default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
                     }
                 }
@@ -728,7 +725,7 @@ public class PrintOptions {
     }
 
     /** Pixel page margins options */
-    public static class Margins {
+    public class Margins {
         private double top = 0;     //Top page margin
         private double right = 0;   //Right page margin
         private double bottom = 0;  //Bottom page margin
@@ -756,34 +753,6 @@ public class PrintOptions {
 
         public double left() {
             return left;
-        }
-        
-        public static Margins from(PageLayout pageLayout) {
-            Margins margins = new Margins();
-            margins.left = pageLayout.getLeftMargin();
-            margins.top = pageLayout.getTopMargin();
-            margins.right = pageLayout.getRightMargin();
-            margins.bottom = pageLayout.getBottomMargin();
-            return margins;
-        }
-        
-        public static Margins from(MediaPrintableArea mediaPrintableArea, MediaSizeName mediaSizeName, Unit unit) {
-            int units = unit.getMediaSizeUnits();
-            MediaSize mediaSize = MediaSize.getMediaSizeForName(mediaSizeName);
-            Margins margins = new Margins();
-            margins.left = mediaPrintableArea.getX(units);
-            margins.top = mediaPrintableArea.getY(units);
-            double width = mediaSize.getX(units);
-            double height = mediaSize.getY(units);
-            margins.right = Math.max(0d, width - mediaPrintableArea.getWidth(units) - margins.left);
-            margins.bottom = Math.max(0d, height - mediaPrintableArea.getHeight(units) - margins.top);
-            log.info("Converted MediaPrintableArea {} to Margins {}", mediaPrintableArea.toString(units, unit.name()), margins);
-            return margins;
-        }
-        
-        @Override
-        public String toString() {
-            return String.format("[top: %s, right: %s, bottom: %s, left: %s]", top, right, bottom, left);
         }
     }
 

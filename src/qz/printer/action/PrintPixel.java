@@ -168,7 +168,7 @@ public abstract class PrintPixel {
                     // FIXME: QZ-33: macOS will select the wrong printer if PrintJob.printDialog() is used
                     yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
                 } else if(awt.printDialog(attributes)) {
-                    pxlOpts.sync(attributes, awt);
+                    pxlOpts.sync(attributes);
                     output.setPrintService(awt.getPrintService());
                     yield true;
                 }
@@ -208,7 +208,7 @@ public abstract class PrintPixel {
         if (selected == null) {
             return false;
         }
-        pxlOpts.sync(attributes, job);
+        pxlOpts.sync(attributes);
         job.setPrintService(selected);
         output.setPrintService(selected);
         return true;

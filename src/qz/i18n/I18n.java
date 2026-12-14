@@ -19,8 +19,8 @@ public class I18n {
     private static final String BUNDLE_NAME = "qz.i18n.messages";
     public static final Locale DEFAULT_LOCALE = Locale.ENGLISH;
 
-    private static volatile Locale locale = DEFAULT_LOCALE;
-    private static volatile ResourceBundle bundle = lookup(DEFAULT_LOCALE);
+    private static Locale locale = DEFAULT_LOCALE;
+    private static ResourceBundle bundle = lookup(DEFAULT_LOCALE);
 
     private I18n() {}
 
@@ -62,12 +62,11 @@ public class I18n {
      * @return the translated string, or the key itself when this build has no entry for it
      */
     public static String get(String key) {
-        ResourceBundle current = bundle;
-        if(current == null) {
+        if(bundle == null) {
             return key;
         }
         try {
-            return current.getString(key);
+            return bundle.getString(key);
         } catch(MissingResourceException e) {
             log.warn("No string for key \"" + key + "\" in the " + locale + " bundle");
             return key;

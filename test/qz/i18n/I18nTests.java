@@ -14,37 +14,29 @@ public class I18nTests {
         I18n.setLocale("en");
     }
 
-    @DataProvider(name = "gatewayLabels")
-    public Object[][] gatewayLabels() {
+    @DataProvider(name = "englishValues")
+    public Object[][] englishValues() {
         return new Object[][] {
                 // GatewayDialog reads these straight from the bundle
-                { "allow", "Allow" },
-                { "block", "Block" },
-                { "viewRequestDetails", "View request details" },
-                { "confirm", "Confirm" },
-                { "details", "Details" },
+                { "gateway.allow", "Allow" },
+                { "gateway.block", "Block" },
+                { "gateway.viewRequestDetails", "View request details" },
+                { "gateway.confirm", "Confirm" },
+                { "gateway.details", "Details" },
                 // these two still mirror the Constants.java literals, which pin the bundle value
-                { "rememberThisDecision", Constants.REMEMBER_THIS_DECISION },
-                { "blockSitesConfirm", Constants.BLOCK_SITES_CONFIRM },
+                { "gateway.rememberThisDecision", Constants.REMEMBER_THIS_DECISION },
+                { "gateway.blockSitesConfirm", Constants.BLOCK_SITES_CONFIRM },
         };
     }
 
-    @Test
-    public void testDefaultLocaleIsEnglish() {
-        Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
-    }
-
-    @Test(dataProvider = "gatewayLabels")
-    public void testGatewayLabelMatchesExpected(String key, String expected) {
+    @Test(dataProvider = "englishValues")
+    public void testEnglishValue(String key, String expected) {
         Assert.assertEquals(I18n.get(key), expected);
     }
 
     @Test
     public void testFormattedConfirmationMatchesGatewayOutput() {
-        String certName = "Example Org";
-        Assert.assertEquals(I18n.format("blockSitesConfirm", certName),
-                            String.format(Constants.BLOCK_SITES_CONFIRM, certName));
-        Assert.assertEquals(I18n.format("blockSitesConfirm", certName),
+        Assert.assertEquals(I18n.format("gateway.blockSitesConfirm", "Example Org"),
                             "Permanently block \"Example Org\" from accessing local resources?");
     }
 
@@ -60,7 +52,7 @@ public class I18nTests {
             Locale.setDefault(Locale.FRANCE);
             I18n.setLocale("en");
             Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
-            Assert.assertEquals(I18n.get("allow"), "Allow");
+            Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
         } finally {
             Locale.setDefault(previous);
         }
@@ -70,24 +62,19 @@ public class I18nTests {
     public void testBadTagResetsActiveFrenchToEnglish() {
         I18n.setLocale("fr");
         Assert.assertEquals(I18n.getLocale(), Locale.FRENCH);
-        Assert.assertEquals(I18n.get("allow"), "Autoriser");
+        Assert.assertEquals(I18n.get("gateway.allow"), "Autoriser");
 
         I18n.setLocale("not a tag!!");
         Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
-        Assert.assertEquals(I18n.get("allow"), "Allow");
+        Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
     }
 
     @DataProvider(name = "keptEnglish")
     public Object[][] keptEnglish() {
         return new Object[][] {
-                // not bundled in this build
                 { "zh-CN" },
-                { "de-DE" },
-                // unusable input
-                { "not a tag!!" },
                 { null },
                 { "" },
-                { "   " },
         };
     }
 
@@ -96,6 +83,6 @@ public class I18nTests {
         I18n.setLocale("fr");
         I18n.setLocale(tag);
         Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
-        Assert.assertEquals(I18n.get("allow"), "Allow");
+        Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
     }
 }

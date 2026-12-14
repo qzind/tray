@@ -160,6 +160,14 @@ public abstract class PrintPixel {
             attributes.add(new Copies(pxlOpts.getCopies()));
             // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON 
             attributes.add(DialogTypeSelection.NATIVE);
+            PrintOptions.Size size = pxlOpts.getSize();
+            if(size != null) {
+                // try to select the size if it's well-known
+                MediaSizeName media = MediaSize.findMedia((float)size.getWidth(), (float)size.getHeight(), pxlOpts.getUnits().getMediaSizeUnits());
+                if (media != null) {
+                    attributes.add(media);
+                }
+            }
         }
         
         boolean result = switch(printerJob) {

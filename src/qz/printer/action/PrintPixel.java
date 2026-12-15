@@ -185,7 +185,7 @@ public abstract class PrintPixel {
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
                 if(SystemUtilities.isMac()) {
-                    // FIXME: QZ-33: macOS will select the wrong printer if PrintJob.printDialog() is used
+                    // FIXME: #1593: macOS will select the wrong printer if PrintJob.printDialog() is used
                     yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
                 } else if(awt.printDialog(attributes)) {
                     pxlOpts.sync(attributes);

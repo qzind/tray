@@ -91,12 +91,20 @@ public abstract class PrintPixel {
             paper.setSize(pageW * CONVERT, pageH * CONVERT);
         }
 
-        //margins
+        // margins
         if (pxlOpts.getMargins() != null) {
-            pageX += pxlOpts.getMargins().left();
-            pageY += pxlOpts.getMargins().top();
-            pageW -= (pxlOpts.getMargins().right() + pxlOpts.getMargins().left());
-            pageH -= (pxlOpts.getMargins().bottom() + pxlOpts.getMargins().top());
+            if (pxlOpts.getMargins().isAuto()) {
+                // Trust what the paper says
+                pageX = (float)paper.getImageableX() / CONVERT;
+                pageY = (float)paper.getImageableY() / CONVERT;
+                pageW = (float)paper.getImageableWidth() / CONVERT;
+                pageH = (float)paper.getImageableHeight() / CONVERT;
+            } else {
+                pageX = (float)(pageX + pxlOpts.getMargins().left());
+                pageY = (float)(pageY + pxlOpts.getMargins().top());
+                pageW = (float)(pageW - (pxlOpts.getMargins().right() + pxlOpts.getMargins().left()));
+                pageH = (float)(pageH - (pxlOpts.getMargins().bottom() + pxlOpts.getMargins().top()));
+            }
         }
 
         log.trace("Drawable area: {},{}:{},{}", pageX, pageY, pageW, pageH);

@@ -555,6 +555,8 @@
                                                 (
                                                 <label for="pxlMarginsActive" class="inline">Individual:</label>
                                                 <input type="checkbox" id="pxlMarginsActive" onclick="checkGroupActive('pxlMarginsActive', 'pxlMarginsGroup', 'pxlMargins');">
+                                                <label for="pxlMarginsAuto" class="inline">Auto:</label>
+                                                <input type="checkbox" id="pxlMarginsAuto" onclick="toggleAutoMargins()">
                                                 )
                                                 <input type="number" step="any" id="pxlMargins" class="form-control" />
                                             </div>
@@ -3071,6 +3073,16 @@
 
         $("#qz-alert").append(alert);
     }
+    
+    function toggleAutoMargins() {
+        var checked = isChecked($("#pxlMarginsAuto"));
+        if(checked) {
+            $('#pxlMarginsGroup').hide();
+            $('#pxlMargins').hide();
+        } else {
+            $('#pxlMarginsActive').click().click(); // resets individual
+        }
+    }
 
     //checkId = toggle checkbox, groupId = group/element to show, toggleId = group/element to hide
     function checkGroupActive(checkId, groupId, toggleId) {
@@ -3322,7 +3334,9 @@
         }
 
         var pxlMargins = includedValue($("#pxlMargins"));
-        if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
+        if (isChecked($("#pxlMarginsAuto"))) {
+            pxlMargins = "auto";
+        } else if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
             pxlMargins = {
                 top: $("#pxlMarginsTop").val(),
                 right: $("#pxlMarginsRight").val(),

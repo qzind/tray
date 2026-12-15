@@ -25,21 +25,21 @@ public class PrintOptionsTests {
     public void testDialogDefault() throws Exception {
         PrintOptions printOptions = new PrintOptions(new JSONObject(), new PrintOutput(null), PrintingUtilities.Format.PDF);
 
-        Assert.assertFalse(printOptions.getPixelOptions().isShowDialog());
+        Assert.assertNull(printOptions.getPixelOptions().getShowDialog());
     }
 
     @Test
     public void testDialogEnabled() throws Exception {
         PrintOptions printOptions = createDialogOptions(true, PrintingUtilities.Format.PDF);
 
-        Assert.assertTrue(printOptions.getPixelOptions().isShowDialog());
+        Assert.assertNotNull(printOptions.getPixelOptions().getShowDialog());
     }
 
     @Test
     public void testDialogDisabled() throws Exception {
         PrintOptions printOptions = createDialogOptions(false, PrintingUtilities.Format.PDF);
 
-        Assert.assertFalse(printOptions.getPixelOptions().isShowDialog());
+        Assert.assertNull(printOptions.getPixelOptions().getShowDialog());
     }
 
     @Test

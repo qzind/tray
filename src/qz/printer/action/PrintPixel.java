@@ -150,19 +150,18 @@ public abstract class PrintPixel {
     }
     
     /**
-     * Conditionally raises the native OS print dialog
+     * Conditionally raises the OS print dialog
      */
     protected boolean showPrintDialog(PrintOptions.Pixel pxlOpts, Object printerJob, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
-        if (!pxlOpts.isShowDialog()) {
+        if (pxlOpts.getShowDialog() == null) {
             return false;
         }
         
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));
-            // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON
             // Margins cause oddities with the print dialog
             attributes.remove(MediaPrintableArea.class);
-            attributes.add(DialogTypeSelection.NATIVE);
+            attributes.add(pxlOpts.getShowDialog());
             PrintOptions.Size size = pxlOpts.getSize();
             if(size != null && !size.isInherited()) {
                 // try to select the size if it's well-known

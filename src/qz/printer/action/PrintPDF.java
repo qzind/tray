@@ -28,8 +28,7 @@ import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.print.attribute.PrintRequestAttributeSet;
-import javax.print.attribute.standard.Media;
-import javax.print.attribute.standard.MediaPrintableArea;
+import javax.print.attribute.standard.*;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
@@ -214,6 +213,15 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
     }
 
     @Override
+    protected boolean showPrintDialog(PrintOptions.Pixel pxlOpts, Object printerJob, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+        if(pxlOpts.isShowDialog() && attributes != null) {
+            // Margins cause oddities with the print dialog
+            attributes.remove(MediaPrintableArea.class);
+        }
+        return super.showPrintDialog(pxlOpts, printerJob, output, attributes);
+    }
+
+    @Override
     public void print(PrintOutput output, PrintOptions options) throws PrinterException {
         if (printables.isEmpty()) {
             log.warn("Nothing to print");
@@ -226,14 +234,8 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         PrintOptions.Pixel pxlOpts = options.getPixelOptions();
         Scaling scale = (pxlOpts.isScaleContent()? Scaling.SCALE_TO_FIT:Scaling.ACTUAL_SIZE);
 
-        PageFormat defaults = job.getPageFormat(null);
-        Media[] supported = (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null);
-        PrintRequestAttributeSet attributes;
-        if (pxlOpts.isShowDialog()) {
-            attributes = super.applyDefaultSettings(pxlOpts, defaults, supported);
-        } else {
-            attributes = applyDefaultSettings(pxlOpts, defaults, supported);
-        }
+        PrintRequestAttributeSet attributes = applyDefaultSettings(pxlOpts, job.getPageFormat(null), (Media[])output.getPrintService().getSupportedAttributeValues(Media.class, null, null));
+        
         if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
             // A job-wide printable area would override the paper and margins assigned to each PDF page
             attributes.remove(MediaPrintableArea.class);
@@ -262,16 +264,11 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         BookBundle bundle = new BookBundle();
 
         for(PDDocument doc : printables) {
-            PageFormat page;
-            if (prompted) {
-                page = job.getPageFormat(attributes);
-            } else {
-                page = job.getPageFormat(null);
-                if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
-                    applyInheritedSize(page, doc.getPage(0));
-                }
-                applyDefaultSettings(pxlOpts, page, output.getSupportedMedia());
+            PageFormat page = job.getPageFormat(prompted ? attributes : null);
+            if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
+                applyInheritedSize(page, doc.getPage(0));
             }
+            applyDefaultSettings(pxlOpts, page, output.getSupportedMedia());
 
             //trick pdfbox into an alternate doc size if specified
             if (docWidth > 0 || docHeight > 0) {

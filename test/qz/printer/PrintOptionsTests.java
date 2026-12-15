@@ -107,7 +107,7 @@ public class PrintOptionsTests {
         attributes.add(MediaSizeName.NA_LETTER);
         attributes.add(new MediaPrintableArea(0.25f, 0.5f, 8f, 10f, MediaPrintableArea.INCH));
 
-        options.sync(attributes, null);
+        options.sync(attributes);
 
         Assert.assertEquals(options.getSize().getWidth(), width, 0.01);
         Assert.assertEquals(options.getSize().getHeight(), height, 0.01);

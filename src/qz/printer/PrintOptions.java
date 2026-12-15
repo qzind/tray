@@ -621,7 +621,7 @@ public class PrintOptions {
         /**
          * Copies PrintRequestAttributeSet entries from showPrintDialog() back to PrintOptions.Pixel
          */
-        public void sync(PrintRequestAttributeSet attributeSet, PrinterJob printerJob) {
+        public void sync(PrintRequestAttributeSet attributeSet) {
             Class<?>[] attributes = {
                     Chromaticity.class,
                     Sides.class,
@@ -767,18 +767,29 @@ public class PrintOptions {
             return margins;
         }
         
-        public static Margins from(MediaPrintableArea mediaPrintableArea, MediaSizeName mediaSizeName, Unit unit) {
-            int units = unit.getMediaSizeUnits();
-            MediaSize mediaSize = MediaSize.getMediaSizeForName(mediaSizeName);
-            Margins margins = new Margins();
-            margins.left = mediaPrintableArea.getX(units);
-            margins.top = mediaPrintableArea.getY(units);
-            double width = mediaSize.getX(units);
-            double height = mediaSize.getY(units);
-            margins.right = Math.max(0d, width - mediaPrintableArea.getWidth(units) - margins.left);
-            margins.bottom = Math.max(0d, height - mediaPrintableArea.getHeight(units) - margins.top);
-            log.info("Converted MediaPrintableArea {} to Margins {}", mediaPrintableArea.toString(units, unit.name()), margins);
-            return margins;
+        public static Margins from(MediaPrintableArea mpa, MediaSizeName msn, Unit units) {
+            int unit = units.getMediaSizeUnits();
+            MediaSize mediaSize = MediaSize.getMediaSizeForName(msn);
+            if (mediaSize != null) {
+                float paperWidth = mediaSize.getX(unit);
+                float paperHeight = mediaSize.getY(unit);
+
+                float leftMargin = mpa.getX(unit);
+                float topMargin = mpa.getY(unit);
+                float rightMargin = paperWidth - (leftMargin + mpa.getWidth(unit));
+                float bottomMargin = paperHeight - (topMargin + mpa.getHeight(unit));
+
+                System.out.printf("Margins (L, T, R, B): %.2f, %.2f, %.2f, %.2f%n",
+                                  leftMargin, topMargin, rightMargin, bottomMargin);
+                
+                Margins margins = new Margins();
+                margins.left = leftMargin;
+                margins.right = rightMargin;
+                margins.top = topMargin;
+                margins.bottom = bottomMargin;
+                return margins;
+            }
+            return null;
         }
         
         @Override

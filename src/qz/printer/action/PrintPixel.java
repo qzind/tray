@@ -217,7 +217,7 @@ public abstract class PrintPixel {
     /**
      * Stop-gap for broken macOS print dialog behavior
      */
-    public static boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+    public boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
         PrintService[] printServices = PrintServiceMatcher.getNativePrinterList(true)
                 .values()
                 .stream()

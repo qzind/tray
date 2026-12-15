@@ -347,8 +347,7 @@ public class PrintOptions {
         }
         if (!configOpts.isNull("showDialog")) {
             try { psOptions.showDialog = configOpts.getBoolean("showDialog") ? DialogTypeSelection.NATIVE : null; }
-            catch(JSONException ignore) {}
-            if(psOptions.showDialog == null) {
+            catch(JSONException ignore) {
                 try {
                     psOptions.showDialog = switch(configOpts.getString("showDialog").toLowerCase(Locale.ENGLISH)) {
                         case "common" -> DialogTypeSelection.COMMON;
@@ -356,10 +355,7 @@ public class PrintOptions {
                         default -> null;
                     };
                 }
-                catch(JSONException e) { LoggerUtilities.optionWarn(log, "boolean", "showDialog", configOpts.opt("showDialog")); }
-            }
-            if(psOptions.showDialog == null) {
-                LoggerUtilities.optionWarn(log, "boolean|string", "showDialog", configOpts.opt("showDialog"));
+                catch(JSONException e) { LoggerUtilities.optionWarn(log, "boolean|string", "showDialog", configOpts.opt("showDialog")); }
             }
         }
         if(psOptions.showDialog != null) {

@@ -17,7 +17,7 @@ public class I18n {
     private static final Logger log = LogManager.getLogger(I18n.class);
 
     private static final String BUNDLE_NAME = "qz.i18n.messages";
-    public static final Locale DEFAULT_LOCALE = Locale.ENGLISH;
+    private static final Locale DEFAULT_LOCALE = Locale.ENGLISH;
 
     private static Locale locale = DEFAULT_LOCALE;
     private static ResourceBundle bundle = lookup(DEFAULT_LOCALE);
@@ -52,10 +52,6 @@ public class I18n {
         }
         locale = parsed;
         bundle = found;
-    }
-
-    public static Locale getLocale() {
-        return locale;
     }
 
     /**

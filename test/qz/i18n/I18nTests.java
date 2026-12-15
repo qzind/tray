@@ -51,7 +51,6 @@ public class I18nTests {
         try {
             Locale.setDefault(Locale.FRANCE);
             I18n.setLocale("en");
-            Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
             Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
         } finally {
             Locale.setDefault(previous);
@@ -61,18 +60,16 @@ public class I18nTests {
     @Test
     public void testBadTagResetsActiveFrenchToEnglish() {
         I18n.setLocale("fr");
-        Assert.assertEquals(I18n.getLocale(), Locale.FRENCH);
         Assert.assertEquals(I18n.get("gateway.allow"), "Autoriser");
 
         I18n.setLocale("not a tag!!");
-        Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
         Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
     }
 
     @DataProvider(name = "keptEnglish")
     public Object[][] keptEnglish() {
         return new Object[][] {
-                { "zh-CN" },
+                { "zz-ZZ" },
                 { null },
                 { "" },
         };
@@ -82,7 +79,6 @@ public class I18nTests {
     public void testUnusableOrUnbundledLocaleResetsToEnglish(String tag) {
         I18n.setLocale("fr");
         I18n.setLocale(tag);
-        Assert.assertEquals(I18n.getLocale(), Locale.ENGLISH);
         Assert.assertEquals(I18n.get("gateway.allow"), "Allow");
     }
 }

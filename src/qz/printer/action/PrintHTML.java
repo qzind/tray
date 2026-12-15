@@ -482,7 +482,7 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
         Printer printer = job.getPrinter();
         PageLayout layout = null;
         if(printer != null) {
-            if (pxlOpts.getSize() != null) {
+            if (pxlOpts.getSize() != null && !pxlOpts.getSize().isInherited()) {
                 // try to select the size if it's well-known
                 Paper matchedPaper = matchPaper(printer, pxlOpts);
                 if(matchedPaper != null) {

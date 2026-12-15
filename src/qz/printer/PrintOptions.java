@@ -778,15 +778,14 @@ public class PrintOptions {
                 float topMargin = mpa.getY(unit);
                 float rightMargin = paperWidth - (leftMargin + mpa.getWidth(unit));
                 float bottomMargin = paperHeight - (topMargin + mpa.getHeight(unit));
-
-                System.out.printf("Margins (L, T, R, B): %.2f, %.2f, %.2f, %.2f%n",
-                                  leftMargin, topMargin, rightMargin, bottomMargin);
                 
                 Margins margins = new Margins();
                 margins.left = leftMargin;
                 margins.right = rightMargin;
                 margins.top = topMargin;
                 margins.bottom = bottomMargin;
+                log.debug("Converted MediaPrintableArea {} -> Margins {}", mpa, margins);
+                
                 return margins;
             }
             return null;

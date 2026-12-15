@@ -474,4 +474,50 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
 
         return bi;
     }
+
+    /**
+     * Try to calculate a default paper size for the JavaFX print dialog
+     */
+    public static PageLayout getPageLayout(PrinterJob job, PrintOptions.Pixel pxlOpts) {
+        Printer printer = job.getPrinter();
+        PageLayout layout = null;
+        if(printer != null) {
+            if (pxlOpts.getSize() != null) {
+                // try to select the size if it's well-known
+                Paper matchedPaper = matchPaper(printer, pxlOpts);
+                if(matchedPaper != null) {
+                    layout = printer.createPageLayout(
+                            matchedPaper,
+                            PageOrientation.PORTRAIT,
+                            Printer.MarginType.HARDWARE_MINIMUM
+                    );
+                }
+            }
+            if(layout == null) {
+                // fallback to default
+                return printer.getDefaultPageLayout();
+            }
+        }
+        return null;
+    }
+
+    private static Paper matchPaper(Printer printer, PrintOptions.Pixel pxlOpts) {
+        PrintOptions.Size size = pxlOpts.getSize();
+        PrintOptions.Unit units = pxlOpts.getUnits();
+        
+        float tolerance = 3.6f; // ~0.05 inches
+        Paper matchedPaper = null;
+        double bestDelta = Double.MAX_VALUE;
+        double targetW = size.getWidth() * units.toInches() * 72.0;
+        double targetH = size.getHeight() * units.toInches() * 72.0;
+        for(Paper paper : printer.getPrinterAttributes().getSupportedPapers()) {
+            double delta = Math.abs(paper.getWidth() - targetW)
+                    + Math.abs(paper.getHeight() - targetH);
+            if (delta < bestDelta && delta <= tolerance) {
+                bestDelta = delta;
+                matchedPaper = paper;
+            }
+        }
+        return matchedPaper;
+    }
 }

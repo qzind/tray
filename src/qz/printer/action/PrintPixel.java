@@ -15,6 +15,7 @@ import javax.print.PrintService;
 import javax.print.ServiceUI;
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
+import javax.print.attribute.Size2DSyntax;
 import javax.print.attribute.standard.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -158,7 +159,9 @@ public abstract class PrintPixel {
         
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));
-            // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON 
+            // TODO: Allow API selection of DialogTypeSelection.NATIVE versus DialogTypeSelection.COMMON
+            // Margins cause oddities with the print dialog
+            attributes.remove(MediaPrintableArea.class);
             attributes.add(DialogTypeSelection.NATIVE);
             PrintOptions.Size size = pxlOpts.getSize();
             if(size != null) {
@@ -166,6 +169,16 @@ public abstract class PrintPixel {
                 MediaSizeName media = MediaSize.findMedia((float)size.getWidth(), (float)size.getHeight(), pxlOpts.getUnits().getMediaSizeUnits());
                 if (media != null) {
                     attributes.add(media);
+                }
+            }
+            if(!attributes.containsKey(MediaSizeName.class)) {
+                // try to match the system default size
+                PrinterJob job = PrinterJob.getPrinterJob();
+                job.setPrintService(output.getPrintService());
+                PageFormat pf = job.defaultPage();
+                MediaSizeName matchedSize = MediaSize.findMedia((float)(pf.getWidth() / 72.0), (float)(pf.getHeight() / 72.0), Size2DSyntax.INCH);
+                if (matchedSize != null) {
+                    attributes.add(matchedSize);
                 }
             }
         }
@@ -183,6 +196,7 @@ public abstract class PrintPixel {
                 yield false;
             }
             case javafx.print.PrinterJob jfx -> {
+                jfx.getJobSettings().setPageLayout(PrintHTML.getPageLayout(jfx, pxlOpts));
                 if(jfx.showPrintDialog(null)) {
                     pxlOpts.sync(jfx.getJobSettings());
                     output.setPrintService(jfx.getPrinter());
@@ -205,7 +219,7 @@ public abstract class PrintPixel {
      * Stop-gap for broken macOS print dialog behavior
      */
     public static boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
-        PrintService[] printServices = PrintServiceMatcher.getNativePrinterList()
+        PrintService[] printServices = PrintServiceMatcher.getNativePrinterList(true)
                 .values()
                 .stream()
                 .map(nativePrinter -> nativePrinter.getPrintService().value())

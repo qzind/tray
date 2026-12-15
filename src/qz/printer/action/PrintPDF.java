@@ -213,15 +213,6 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
     }
 
     @Override
-    protected boolean showPrintDialog(PrintOptions.Pixel pxlOpts, Object printerJob, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
-        if(pxlOpts.isShowDialog() && attributes != null) {
-            // Margins cause oddities with the print dialog
-            attributes.remove(MediaPrintableArea.class);
-        }
-        return super.showPrintDialog(pxlOpts, printerJob, output, attributes);
-    }
-
-    @Override
     public void print(PrintOutput output, PrintOptions options) throws PrinterException {
         if (printables.isEmpty()) {
             log.warn("Nothing to print");

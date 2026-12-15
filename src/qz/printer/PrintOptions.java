@@ -641,11 +641,11 @@ public class PrintOptions {
                         case OrientationRequested orientationRequested -> orientation = Orientation.from(orientationRequested);
                         case Copies copiesObj -> copies = copiesObj.getValue();
                         case PrinterResolution resolution -> {
-                            density = resolution.getFeedResolution(units.getMediaSizeUnits());
-                            crossDensity = resolution.getCrossFeedResolution(units.getMediaSizeUnits());
+                            density = resolution.getFeedResolution(units.getDPIUnits());
+                            crossDensity = resolution.getCrossFeedResolution(units.getDPIUnits());
                         }
                         case MediaSizeName mediaSizeName -> size = Size.from(mediaSizeName, units);
-                        case MediaPrintableArea mediaPrintableArea -> margins = Margins.from(mediaPrintableArea, (MediaSizeName)attributeSet.get(Media.class), units);
+                        case MediaPrintableArea mediaPrintableArea -> margins = Margins.from(mediaPrintableArea, (Media)attributeSet.get(Media.class), units);
                         default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
                     }
                 }
@@ -767,9 +767,12 @@ public class PrintOptions {
             return margins;
         }
         
-        public static Margins from(MediaPrintableArea mpa, MediaSizeName msn, Unit units) {
+        public static Margins from(MediaPrintableArea mpa, Media media, Unit units) {
+            if(!(media instanceof MediaSizeName)) {
+                return null;
+            }
             int unit = units.getMediaSizeUnits();
-            MediaSize mediaSize = MediaSize.getMediaSizeForName(msn);
+            MediaSize mediaSize = MediaSize.getMediaSizeForName((MediaSizeName)media);
             if (mediaSize != null) {
                 float paperWidth = mediaSize.getX(unit);
                 float paperHeight = mediaSize.getY(unit);

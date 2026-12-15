@@ -164,14 +164,14 @@ public abstract class PrintPixel {
             attributes.remove(MediaPrintableArea.class);
             attributes.add(DialogTypeSelection.NATIVE);
             PrintOptions.Size size = pxlOpts.getSize();
-            if(size != null) {
+            if(size != null && !size.isInherited()) {
                 // try to select the size if it's well-known
                 MediaSizeName media = MediaSize.findMedia((float)size.getWidth(), (float)size.getHeight(), pxlOpts.getUnits().getMediaSizeUnits());
                 if (media != null) {
                     attributes.add(media);
                 }
             }
-            if(!attributes.containsKey(MediaSizeName.class)) {
+            if(!(attributes.get(Media.class) instanceof MediaSizeName)) {
                 // try to match the system default size
                 PrinterJob job = PrinterJob.getPrinterJob();
                 job.setPrintService(output.getPrintService());

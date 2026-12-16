@@ -1673,7 +1673,7 @@ var qz = (function() {
              *  @param {number} [options.rotation=0] Image rotation in degrees.
              *  @param {boolean} [options.scaleContent=true] Scales print content to page size, keeping ratio.
              *  @param {boolean|string} [options.showDialog=false] Shows the platform print dialog prior to printing. Not supported for raw printing.
-             *      Valid string values are <code>[common | native]</code> <code>true</code> defaults to <code>"native"</code> for platforms that support it.
+             *                                                     Valid string values are <code>[common | native]</code> <code>true</code> defaults to <code>"native"</code> for platforms that support it.
              *  @param {Object|string} [options.size=null] Paper size. For PDF, if <code>inherit</code> is specified, size information is read from the PDF page dimensions.
              *                                             Inherited sizes ignore <code>size.width</code>, <code>size.height</code>, <code>options.units</code> but honor <code>options.margins</code>.
              *   @param {number} [options.size.width=null] Page width.

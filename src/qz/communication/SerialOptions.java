@@ -35,6 +35,13 @@ public class SerialOptions {
      * Parses the provided JSON object into relevant SerialPort constants
      */
     public SerialOptions(JSONObject serialOpts, boolean isOpening) {
+        this(serialOpts, isOpening, null);
+    }
+
+    /**
+     * Parses the provided JSON object, taking unspecified encodings from the settings of an already open port
+     */
+    public SerialOptions(JSONObject serialOpts, boolean isOpening, PortSettings current) {
         if (serialOpts == null) { return; }
 
         //only apply port settings if opening or explicitly set in a send data call
@@ -70,12 +77,21 @@ public class SerialOptions {
                 try { portSettings.encoding = StringUtilities.getCharset(serialOpts.getString("encoding")); }
                 catch(JSONException e) { LoggerUtilities.optionWarn(log, "string", "encoding", serialOpts.opt("encoding")); }
             }
+        } else if (current != null && !serialOpts.isNull("encoding") && !serialOpts.optString("encoding").isEmpty()) {
+            //only the encoding changes, keep the rest of the open port's settings
+            portSettings = new PortSettings(current);
+            try { portSettings.encoding = StringUtilities.getCharset(serialOpts.getString("encoding")); }
+            catch(JSONException e) { LoggerUtilities.optionWarn(log, "string", "encoding", serialOpts.opt("encoding")); }
         }
 
         if (!serialOpts.isNull("rx")) {
             responseFormat = new ResponseFormat();
             //Make the response encoding default to the port encoding. If this is removed it will default to UTF-8
-            responseFormat.encoding = portSettings.encoding;
+            if (portSettings != null) {
+                responseFormat.encoding = portSettings.encoding;
+            } else if (current != null) {
+                responseFormat.encoding = current.encoding;
+            }
 
             JSONObject respOpts = serialOpts.optJSONObject("rx");
             if (respOpts != null) {
@@ -237,6 +253,16 @@ public class SerialOptions {
         private int parity = SerialPort.PARITY_NONE;
         private int flowControl = SerialPort.FLOWCONTROL_NONE;
 
+        private PortSettings() {}
+
+        private PortSettings(PortSettings other) {
+            encoding = other.encoding;
+            baudRate = other.baudRate;
+            dataBits = other.dataBits;
+            stopBits = other.stopBits;
+            parity = other.parity;
+            flowControl = other.flowControl;
+        }
 
         public Charset getEncoding() {
             return encoding;

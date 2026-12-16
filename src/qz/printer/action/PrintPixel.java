@@ -8,6 +8,7 @@ import org.codehaus.jettison.json.JSONObject;
 import qz.printer.PrintOptions;
 import qz.printer.PrintOutput;
 import qz.printer.PrintServiceMatcher;
+import qz.printer.info.CachedPrintService;
 import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
@@ -156,12 +157,18 @@ public abstract class PrintPixel {
         if (pxlOpts.getShowDialog() == null) {
             return false;
         }
+
+        DialogTypeSelection dialogType = pxlOpts.getShowDialog();
+        if(SystemUtilities.isMac()) {
+            // FIXME: #1593: macOS will select the wrong printer if PrintJob.printDialog() is used with DialogTypeSelection.NATIVE
+            dialogType = DialogTypeSelection.COMMON;
+        }
         
         if(attributes != null) {
             attributes.add(new Copies(pxlOpts.getCopies()));
             // Margins cause oddities with the print dialog
             attributes.remove(MediaPrintableArea.class);
-            attributes.add(pxlOpts.getShowDialog());
+            attributes.add(dialogType);
             PrintOptions.Size size = pxlOpts.getSize();
             if(size != null && !size.isInherited()) {
                 // try to select the size if it's well-known
@@ -173,7 +180,7 @@ public abstract class PrintPixel {
             if(!(attributes.get(Media.class) instanceof MediaSizeName)) {
                 // try to match the system default size
                 PrinterJob job = PrinterJob.getPrinterJob();
-                job.setPrintService(output.getPrintService());
+                job.setPrintService(output.getJavaxPrintService());
                 PageFormat pf = job.defaultPage();
                 MediaSizeName matchedSize = MediaSize.findMedia((float)(pf.getWidth() / 72.0), (float)(pf.getHeight() / 72.0), Size2DSyntax.INCH);
                 if (matchedSize != null) {
@@ -184,10 +191,8 @@ public abstract class PrintPixel {
         
         boolean result = switch(printerJob) {
             case PrinterJob awt -> {
-                if(SystemUtilities.isMac()) {
-                    // FIXME: #1593: macOS will select the wrong printer if PrintJob.printDialog() is used
-                    yield manualPrintDialog(pxlOpts, awt, output, attributes); // We sync the attributes and PrintService in the helper
-                } else if(awt.printDialog(attributes)) {
+                awt.setPrintService(output.getJavaxPrintService()); // Print Dialog requires underlying javax object
+                if(awt.printDialog(attributes)) {
                     pxlOpts.sync(attributes);
                     output.setPrintService(awt.getPrintService());
                     yield true;
@@ -196,12 +201,7 @@ public abstract class PrintPixel {
             }
             case javafx.print.PrinterJob jfx -> {
                 jfx.getJobSettings().setPageLayout(PrintHTML.getPageLayout(jfx, pxlOpts));
-                DialogTypeSelection desired = pxlOpts.getShowDialog();
-                if(SystemUtilities.isMac()) {
-                    // FIXME: macOS will select the wrong printer if DialogTypeSelection.NATIVE is used
-                    desired = DialogTypeSelection.COMMON;
-                }
-                PrintHTML.getAttributes(jfx).add(desired); // FIXME: Replace when JDK-8400246 is resolved
+                PrintHTML.getAttributes(jfx).add(dialogType); // FIXME: Replace when JDK-8400246 is resolved
                 if(jfx.showPrintDialog(null)) {
                     pxlOpts.sync(jfx.getJobSettings());
                     output.setPrintService(jfx.getPrinter());
@@ -217,27 +217,6 @@ public abstract class PrintPixel {
         if(!result) {
             throw new PrinterAbortException();
         }
-        return true;
-    }
-
-    /**
-     * Stop-gap for broken macOS print dialog behavior
-     */
-    public boolean manualPrintDialog(PrintOptions.Pixel pxlOpts, PrinterJob job, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
-        PrintService[] printServices = PrintServiceMatcher.getNativePrinterList(true)
-                .values()
-                .stream()
-                .map(nativePrinter -> nativePrinter.getPrintService().value())
-                .toArray(PrintService[]::new);
-
-        // Positioning is hard due to lack of window dimensions, sorry ;(
-        PrintService selected = ServiceUI.printDialog(null, 100, 100, printServices, output.getPrintService(), null, attributes);
-        if (selected == null) {
-            return false;
-        }
-        pxlOpts.sync(attributes);
-        job.setPrintService(selected);
-        output.setPrintService(selected);
         return true;
     }
 

@@ -3,6 +3,7 @@ package qz.printer;
 import javafx.print.Printer;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
+import qz.printer.info.CachedPrintService;
 import qz.printer.info.NativePrinter;
 import qz.utils.FileUtilities;
 
@@ -69,6 +70,17 @@ public class PrintOutput {
         if (selected != null) {
             this.printer = selected;
         }
+    }
+
+    /**
+     * Get underlying PrintService object, required for certain operations such as Print Dialogs
+     */
+    public PrintService getJavaxPrintService() {
+        PrintService printService = getPrintService();
+        if(printService instanceof CachedPrintService cachedPrintService) {
+            return cachedPrintService.getJavaxPrintService();
+        }
+        return printService;
     }
     
     public PrintService getPrintService() {

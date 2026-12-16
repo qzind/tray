@@ -196,7 +196,12 @@ public abstract class PrintPixel {
             }
             case javafx.print.PrinterJob jfx -> {
                 jfx.getJobSettings().setPageLayout(PrintHTML.getPageLayout(jfx, pxlOpts));
-                // TODO: Add dialog selection type to match AWT (See JDK-8400246)
+                DialogTypeSelection desired = pxlOpts.getShowDialog();
+                if(SystemUtilities.isMac()) {
+                    // FIXME: macOS will select the wrong printer if DialogTypeSelection.NATIVE is used
+                    desired = DialogTypeSelection.COMMON;
+                }
+                PrintHTML.getAttributes(jfx).add(desired); // FIXME: Replace when JDK-8400246 is resolved
                 if(jfx.showPrintDialog(null)) {
                     pxlOpts.sync(jfx.getJobSettings());
                     output.setPrintService(jfx.getPrinter());

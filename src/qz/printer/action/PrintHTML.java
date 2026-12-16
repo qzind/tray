@@ -12,6 +12,7 @@ package qz.printer.action;
 
 import com.sun.javafx.print.PrintHelper;
 import com.sun.javafx.print.Units;
+import com.sun.javafx.tk.PrintPipeline;
 import javafx.print.*;
 import org.apache.commons.io.IOUtils;
 import org.codehaus.jettison.json.JSONArray;
@@ -28,6 +29,7 @@ import qz.printer.action.raw.LanguageType;
 import qz.utils.ByteUtilities;
 import qz.utils.PrintingUtilities;
 
+import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.standard.Copies;
 import javax.print.attribute.standard.CopiesSupported;
@@ -519,5 +521,24 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
             }
         }
         return matchedPaper;
+    }
+
+    /**
+     * Use reflection to obtain the underlying <code>PrintRequestAttributeSet</code> used by JavaFX for manipulating the dialog type.
+     * TODO: Remove this workaround when JDK-8400246 is fixed
+     */
+    public static PrintRequestAttributeSet getAttributes(PrinterJob job) {
+        try {
+            PrintPipeline.getPrintPipeline().createPrinterJob(job);
+            Field impl = PrinterJob.class.getDeclaredField("jobImpl");
+            impl.setAccessible(true);
+            Object j2dJob = impl.get(job);
+            Field attrs = j2dJob.getClass().getDeclaredField("printReqAttrSet");
+            attrs.setAccessible(true);
+            return (PrintRequestAttributeSet)attrs.get(j2dJob);
+        } catch(ReflectiveOperationException e) {
+            log.warn("Unable to obtain PrintRequestAttributeSet from PrinterJob", e);
+        }
+        return new HashPrintRequestAttributeSet();
     }
 }

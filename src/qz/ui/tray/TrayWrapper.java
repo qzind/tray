@@ -29,7 +29,7 @@ public class TrayWrapper implements Themeable {
     }
 
     void init(boolean traySupported) {
-        if(false && /* fixme */ traySupported) {
+        if(traySupported) {
             tray = switch(SystemUtilities.getOs()) {
                 case MAC -> new MacTrayIcon();
                 case WINDOWS -> new WindowsTrayIcon();

@@ -9,6 +9,11 @@ import qz.utils.WindowsUtilities;
 import javax.swing.*;
 import java.awt.*;
 
+/**
+ * Displays a JPopupMenu upon click of the Windows System Tray area as enhanced menu to what AWT provides.
+ *
+ * @author Tres Finocchiaro
+ */
 public class WindowsTrayIcon extends AbstractSwingTrayIcon implements TrayMenu.WantsMenu {
     private final Dimension size;
 

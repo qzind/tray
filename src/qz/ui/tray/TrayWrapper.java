@@ -5,7 +5,6 @@ import org.apache.logging.log4j.Logger;
 import qz.ui.ThemeUtilities;
 import qz.ui.Themeable;
 import qz.ui.component.IconCache;
-import qz.ui.component.iconcache.Saturation;
 import qz.ui.tray.fallback.TaskBarIcon;
 import qz.ui.tray.mac.MacTrayIcon;
 import qz.ui.tray.windows.WindowsTrayIcon;

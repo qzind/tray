@@ -94,18 +94,29 @@ public class TaskBarIcon extends BasicDialog implements Themeable {
         this.icon = icon;
         setIconImages(IconCache.getInstance().getImages(icon));
         switch(icon) {
-            // FIXME:  Why does macOS always show the white icon?
             case TRAY_LOADING, TRAY_LOADING_COLOR -> {
                 trayIcon.setIcon(IconCache.getInstance().getIcon(IconCache.Icon.TRAY_LOADING, SystemUtilities.isDarkDesktop()));
+                setTaskBarIcon(IconCache.getInstance().getMaxImage(IconCache.Icon.TRAY_LOADING_COLOR));
             }
             case TASK_BAR_ICON, TRAY_READY, TRAY_READY_COLOR -> {
                 trayIcon.setIcon(IconCache.getInstance().getIcon(IconCache.Icon.TRAY_READY, SystemUtilities.isDarkDesktop()));
+                setTaskBarIcon(IconCache.getInstance().getMaxImage(IconCache.Icon.TRAY_READY_COLOR));
             }
             default -> {
                 trayIcon.setForeground(Color.RED);
+                setTaskBarIcon(IconCache.getInstance().getMaxImage(IconCache.Icon.TRAY_LOADING_COLOR));
             }
         }
         trayIcon.repaint();
         pack();
+    }
+    
+    public void setTaskBarIcon(Image image) {
+        if (Taskbar.isTaskbarSupported()) {
+            Taskbar taskbar = Taskbar.getTaskbar();
+            if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                taskbar.setIconImage(image);
+            }
+        }
     }
 }

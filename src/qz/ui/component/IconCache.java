@@ -230,6 +230,10 @@ public class IconCache {
     public BufferedImage getImage(Icon i) {
         return getImage(i, false);
     }
+    
+    public BufferedImage getMaxImage(Icon i) {
+        return getCache(i, Theme.LIGHT, i.getType().getMaxSize()).getBufferedImage();
+    }
 
     public BufferedImage getImage(Icon i, Dimension size, boolean isDark) {
         return getCache(i, Theme.parse(isDark), (int)size.getHeight()).getBufferedImage();

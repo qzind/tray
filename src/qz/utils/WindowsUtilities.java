@@ -777,7 +777,7 @@ public class WindowsUtilities {
 
         // Fallback to PowerShell
         try {
-            String output = ShellUtilities.executeRaw("powershell.exe", "-Command", "(Get-WinSystemLocale).TextInfo.AnsiCodePage");
+            String output = ShellUtilities.executeRawSilently("powershell.exe", "-Command", "(Get-WinSystemLocale).TextInfo.AnsiCodePage");
             return Integer.parseInt(output.trim());
         } catch(NumberFormatException ignore) {}
 

@@ -28,8 +28,7 @@ import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.print.attribute.PrintRequestAttributeSet;
-import javax.print.attribute.standard.Media;
-import javax.print.attribute.standard.MediaPrintableArea;
+import javax.print.attribute.standard.*;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
@@ -237,6 +236,7 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
             log.warn("MacOS and Java < 1.8.0u202 cannot use attributes with PDF prints, disabling");
             attributes.clear();
         }
+        boolean prompted = showPrintDialog(pxlOpts, job, output, attributes);
 
         RenderingHints hints = new RenderingHints(buildRenderingHints(pxlOpts.getDithering(), pxlOpts.getInterpolation()));
         double useDensity = pxlOpts.getDensity();
@@ -254,7 +254,7 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
         BookBundle bundle = new BookBundle();
 
         for(PDDocument doc : printables) {
-            PageFormat page = job.getPageFormat(null);
+            PageFormat page = job.getPageFormat(prompted ? attributes : null);
             if (pxlOpts.getSize() != null && pxlOpts.getSize().isInherited()) {
                 applyInheritedSize(page, doc.getPage(0));
             }
@@ -287,7 +287,7 @@ public class PrintPDF extends PrintPixel implements PrintProcessor {
                         log.info("Adjusting orientation to print landscape PDF source");
                         page.setOrientation(PrintOptions.Orientation.LANDSCAPE.getAsOrientFormat());
                     }
-                } else if (pxlOpts.getOrientation() != PrintOptions.Orientation.PORTRAIT) {
+                } else if (!prompted && pxlOpts.getOrientation() != PrintOptions.Orientation.PORTRAIT) {
                     //flip imageable area dimensions when in landscape
                     Paper repap = page.getPaper();
                     repap.setImageableArea(repap.getImageableX(), repap.getImageableY(), repap.getImageableHeight(), repap.getImageableWidth());

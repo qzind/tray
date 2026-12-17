@@ -3,8 +3,8 @@ package qz.ui.component.iconcache;
 import java.util.Arrays;
 
 public enum Type {
-    SYSTEM_TRAY(16, 20, 24, 32, 40, 48),
-    TASK_BAR(16, 20, 24, 32, 40, 48),
+    SYSTEM_TRAY(16, 20, 24, 32, 40, 48, 256),
+    TASK_BAR(16, 20, 24, 32, 40, 48, 256),
     DIALOG(45),
     LOGO(260),
     MENU(16);

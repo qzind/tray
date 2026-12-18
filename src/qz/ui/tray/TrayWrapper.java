@@ -7,6 +7,8 @@ import qz.common.Sluggable;
 import qz.ui.ThemeUtilities;
 import qz.ui.Themeable;
 import qz.ui.component.IconCache;
+import qz.ui.tray.fallback.DummyIcon;
+import qz.ui.tray.fallback.FallbackIcon;
 import qz.ui.tray.fallback.TaskBarIcon;
 import qz.ui.tray.mac.MacTrayIcon;
 import qz.ui.tray.windows.WindowsTrayIcon;
@@ -24,7 +26,7 @@ import static qz.utils.ArgValue.TRAY_SYSTEMTRAY_TYPE;
  * @author Tres Finocchiaro
  */
 public class TrayWrapper implements Themeable {
-    private enum TrayType implements Sluggable {
+    enum TrayType implements Sluggable {
         AUTO,
         MAC,
         WINDOWS,
@@ -71,42 +73,51 @@ public class TrayWrapper implements Themeable {
     private static final Logger log = LogManager.getLogger(TrayWrapper.class);
 
     private AbstractSwingTrayIcon tray = null;
-    private TaskBarIcon taskbar = null;
+    private FallbackIcon fallback = null;
     public AbstractSwingTrayIcon tray() { return tray; }
-
+    
+    TrayType trayType;
+    
     public TrayWrapper() {
-        TrayType trayType = TrayType.parse(PrefsSearch.getString(TRAY_SYSTEMTRAY_TYPE, getUserPrefs(), App.getTrayProperties()));
-        init(trayType);
+        this(TrayType.parse(PrefsSearch.getString(TRAY_SYSTEMTRAY_TYPE, getUserPrefs(), App.getTrayProperties())));
     }
 
-    void init(TrayType trayType) {
+    TrayWrapper(TrayType trayType) {
+        this.trayType = trayType;
+        init();
+    }
+
+    void init() {
         if(SystemTray.isSupported()) {
             tray = trayType.getTray();
         }
         
         // Fallback to task bar
         if(tray == null && trayType != TrayType.NONE) {
-            taskbar = new TaskBarIcon();
+            fallback = new TaskBarIcon();
         } else {
             log.warn("Not attaching to a system tray or taskbar.  User interface will be limited.");
+            fallback = new DummyIcon();
         }
     }
 
-    public void activate() {
+    public Object activate() {
         if(tray != null) {
             try {
                 SystemTray.getSystemTray().add(tray);
+                return tray;
             } catch(AWTException awt) {
                 log.error("Could not attach tray, falling back to taskbar mode");
-                init(TrayType.TASKBAR);
-                activate(); // recurse
+                trayType = TrayType.TASKBAR;
+                return activate(); // recurse
             }
         } else {
             showTaskbar();
+            return fallback;
         }
     }
 
-    public TaskBarIcon getTaskbar() { return taskbar; }
+    public FallbackIcon getTaskbar() { return fallback; }
 
     public void setIcon(IconCache.Icon icon) {
         if (tray != null) {
@@ -117,7 +128,7 @@ public class TrayWrapper implements Themeable {
                             tray.getSize(),
                             SystemUtilities.isDarkTaskbar(false)));
         } else {
-            taskbar.setIcon(icon);
+            fallback.setIcon(icon);
         }
     }
 
@@ -125,12 +136,12 @@ public class TrayWrapper implements Themeable {
         if (tray != null) {
             tray.setImage(image);
         } else {
-            taskbar.setIconImage(image);
+            fallback.setIconImage(image);
         }
     }
 
     public Dimension getSize() {
-        return tray != null ? tray.getSize() : taskbar.getSize();
+        return tray != null ? tray.getSize() : fallback.getSize();
     }
 
     public void setToolTip(String tooltip) {
@@ -143,7 +154,7 @@ public class TrayWrapper implements Themeable {
         if (tray != null) {
             tray.setJPopupMenu(popup);
         } else {
-            taskbar.setJPopupMenu(popup);
+            fallback.setJPopupMenu(popup);
         }
     }
 
@@ -157,15 +168,15 @@ public class TrayWrapper implements Themeable {
 
     public void showTaskbar() {
         if (getTaskbar() != null) {
-            taskbar.setVisible(true);
-            taskbar.setState(Frame.ICONIFIED);
+            fallback.setVisible(true);
+            fallback.setState(Frame.ICONIFIED);
         }
     }
 
     @Override
     public void refresh() {
-        if(taskbar != null) {
-            taskbar.refresh();
+        if(fallback instanceof Themeable) {
+            ((Themeable)fallback).refresh();
         }
     }
 

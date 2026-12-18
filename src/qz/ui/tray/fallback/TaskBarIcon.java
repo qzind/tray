@@ -18,7 +18,7 @@ import java.awt.event.*;
  * Created by Tres on 11/16/2022
  * A container for all the System Tray menu items
  */
-public class TaskBarIcon extends BasicDialog implements Themeable {
+public class TaskBarIcon extends BasicDialog implements Themeable, FallbackIcon {
     private JLabel trayIcon;
     IconCache.Icon icon;
 
@@ -27,6 +27,7 @@ public class TaskBarIcon extends BasicDialog implements Themeable {
         initComponents();
     }
 
+    @Override
     public void setJPopupMenu(JPopupMenu popup) {
         popup.addPopupMenuListener(new PopupMenuListener() {
             @Override
@@ -90,6 +91,7 @@ public class TaskBarIcon extends BasicDialog implements Themeable {
         ThemeUtilities.refreshAll(this);
     }
 
+    @Override
     public void setIcon(IconCache.Icon icon) {
         this.icon = icon;
         setIconImages(IconCache.getInstance().getImages(icon));
@@ -111,6 +113,7 @@ public class TaskBarIcon extends BasicDialog implements Themeable {
         pack();
     }
     
+    @Override
     public void setTaskBarIcon(Image image) {
         if (Taskbar.isTaskbarSupported()) {
             Taskbar taskbar = Taskbar.getTaskbar();

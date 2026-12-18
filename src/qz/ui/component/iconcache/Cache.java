@@ -65,6 +65,13 @@ public class Cache {
         }
         return false;
     }
+    
+    public void setImages(Cache cache, int size) {
+        Objects.requireNonNull(cache);
+        this.baseLoc = cache.baseLoc;
+        this.format = Objects.requireNonNull(cache.format);
+        setImages(ImageUtilities.scaledImage(Objects.requireNonNull(cache.bufferedImage), size));
+    }
 
     void setImages(BufferedImage bufferedImage) {
         Objects.requireNonNull(bufferedImage);
@@ -109,6 +116,8 @@ public class Cache {
         // size is part of png filenames
         return String.format(theme == Theme.DARK? "%s-dark-%s.%s":"%s-%s.%s", name, size, format.slug());
     }
+    
+    public int getSize() { return size; }
 
     public Theme getTheme() {
         return theme;

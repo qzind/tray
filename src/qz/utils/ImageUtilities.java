@@ -9,6 +9,7 @@ import qz.ui.ThemeUtilities;
 import qz.ui.component.IconCache;
 
 import javax.imageio.ImageIO;
+import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -68,11 +69,20 @@ public class ImageUtilities {
         try(InputStream is = getResourceStream(path)) {
             if(is != null) {
                 return ImageIO.read(is);
-                }
+            }
         } catch(IOException e) {
             log.error("Cannot load {}", path, e);
         }
         return null;
+    }
+    
+    public static BufferedImage scaledImage(BufferedImage source, int size) {
+        BufferedImage scaled = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2d = scaled.createGraphics();
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2d.drawImage(source, 0, 0, size, size, null);
+        g2d.dispose();
+        return scaled;
     }
 
     public static InputStream getResourceStream(String path) throws IOException {

@@ -12,6 +12,7 @@ package qz.ui.component;
 
 import qz.common.Sluggable;
 import qz.ui.component.iconcache.*;
+import qz.utils.ImageUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.swing.*;
@@ -152,11 +153,19 @@ public class IconCache {
     HashMap<String, Cache> initMap() {
         HashMap<String, Cache> images = new LinkedHashMap<>();
         for(Icon i : Icon.values()) {
-            for(int size : i.getType().getSizes()) {
+            int[] sizes = i.getType().getSizes();
+            for(int index = 0; index < sizes.length; index++) {
+                int size = sizes[index];
                 for(Theme theme : Theme.values()) {
                     Cache cache = new Cache(i, theme, size);
                     String key = cache.getKey();
-                    cache.load(resourcesPath);
+                    // Handle any newly added sizes (e.g. SYSTEM_TRAY > 48px) 
+                    if (!cache.load(resourcesPath) && index > 0) {
+                        Cache prev = images.get(Cache.getKey(i, theme, sizes[index - 1]));
+                        if (prev != null && !prev.missing()) {
+                            cache.setImages(prev, size);
+                        }
+                    }
                     images.put(key, cache);
                 }
             }
@@ -229,6 +238,10 @@ public class IconCache {
 
     public BufferedImage getImage(Icon i) {
         return getImage(i, false);
+    }
+    
+    public BufferedImage getMaxImage(Icon i) {
+        return getCache(i, Theme.LIGHT, i.getType().getMaxSize()).getBufferedImage();
     }
 
     public BufferedImage getImage(Icon i, Dimension size, boolean isDark) {

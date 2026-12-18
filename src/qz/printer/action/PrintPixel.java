@@ -7,11 +7,16 @@ import org.apache.logging.log4j.Logger;
 import org.codehaus.jettison.json.JSONObject;
 import qz.printer.PrintOptions;
 import qz.printer.PrintOutput;
+import qz.printer.PrintServiceMatcher;
+import qz.printer.info.CachedPrintService;
 import qz.utils.PrintingUtilities;
 import qz.utils.SystemUtilities;
 
+import javax.print.PrintService;
+import javax.print.ServiceUI;
 import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
+import javax.print.attribute.Size2DSyntax;
 import javax.print.attribute.standard.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -19,6 +24,7 @@ import java.awt.image.ColorModel;
 import java.awt.image.IndexColorModel;
 import java.awt.print.PageFormat;
 import java.awt.print.Paper;
+import java.awt.print.PrinterAbortException;
 import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.io.IOException;
@@ -91,12 +97,20 @@ public abstract class PrintPixel {
             paper.setSize(pageW * CONVERT, pageH * CONVERT);
         }
 
-        //margins
+        // margins
         if (pxlOpts.getMargins() != null) {
-            pageX += pxlOpts.getMargins().left();
-            pageY += pxlOpts.getMargins().top();
-            pageW -= (pxlOpts.getMargins().right() + pxlOpts.getMargins().left());
-            pageH -= (pxlOpts.getMargins().bottom() + pxlOpts.getMargins().top());
+            if (pxlOpts.getMargins().isAuto()) {
+                // Trust what the paper says
+                pageX = (float)paper.getImageableX() / CONVERT;
+                pageY = (float)paper.getImageableY() / CONVERT;
+                pageW = (float)paper.getImageableWidth() / CONVERT;
+                pageH = (float)paper.getImageableHeight() / CONVERT;
+            } else {
+                pageX = (float)(pageX + pxlOpts.getMargins().left());
+                pageY = (float)(pageY + pxlOpts.getMargins().top());
+                pageW = (float)(pageW - (pxlOpts.getMargins().right() + pxlOpts.getMargins().left()));
+                pageH = (float)(pageH - (pxlOpts.getMargins().bottom() + pxlOpts.getMargins().top()));
+            }
         }
 
         log.trace("Drawable area: {},{}:{},{}", pageX, pageY, pageW, pageH);
@@ -142,6 +156,76 @@ public abstract class PrintPixel {
                 job.print(attributes);
             }
         }
+    }
+    
+    /**
+     * Conditionally raises the OS print dialog
+     */
+    protected boolean showPrintDialog(PrintOptions.Pixel pxlOpts, Object printerJob, PrintOutput output, PrintRequestAttributeSet attributes) throws PrinterException {
+        if (pxlOpts.getShowDialog() == null) {
+            return false;
+        }
+
+        DialogTypeSelection dialogType = pxlOpts.getShowDialog();
+        if(SystemUtilities.isMac()) {
+            // FIXME: #1593: macOS will select the wrong printer if PrintJob.printDialog() is used with DialogTypeSelection.NATIVE
+            dialogType = DialogTypeSelection.COMMON;
+        }
+        
+        if(attributes != null) {
+            attributes.add(new Copies(pxlOpts.getCopies()));
+            // Margins cause oddities with the print dialog
+            attributes.remove(MediaPrintableArea.class);
+            attributes.add(dialogType);
+            PrintOptions.Size size = pxlOpts.getSize();
+            if(size != null && !size.isInherited()) {
+                // try to select the size if it's well-known
+                MediaSizeName media = MediaSize.findMedia((float)size.getWidth(), (float)size.getHeight(), pxlOpts.getUnits().getMediaSizeUnits());
+                if (media != null) {
+                    attributes.add(media);
+                }
+            }
+            if(!(attributes.get(Media.class) instanceof MediaSizeName)) {
+                // try to match the system default size
+                PrinterJob job = PrinterJob.getPrinterJob();
+                job.setPrintService(output.getJavaxPrintService());
+                PageFormat pf = job.defaultPage();
+                MediaSizeName matchedSize = MediaSize.findMedia((float)(pf.getWidth() / 72.0), (float)(pf.getHeight() / 72.0), Size2DSyntax.INCH);
+                if (matchedSize != null) {
+                    attributes.add(matchedSize);
+                }
+            }
+        }
+        
+        boolean result = switch(printerJob) {
+            case PrinterJob awt -> {
+                awt.setPrintService(output.getJavaxPrintService()); // Print Dialog requires underlying javax object
+                if(awt.printDialog(attributes)) {
+                    pxlOpts.sync(attributes);
+                    output.setPrintService(awt.getPrintService());
+                    yield true;
+                }
+                yield false;
+            }
+            case javafx.print.PrinterJob jfx -> {
+                jfx.getJobSettings().setPageLayout(PrintHTML.getPageLayout(jfx, pxlOpts));
+                PrintHTML.getAttributes(jfx).add(dialogType); // FIXME: Replace when JDK-8400246 is resolved
+                if(jfx.showPrintDialog(null)) {
+                    pxlOpts.sync(jfx.getJobSettings());
+                    output.setPrintService(jfx.getPrinter());
+                    yield true;
+                }
+                yield false;
+            }
+            default -> {
+                log.error("Cannot raise print dialog from {}", pxlOpts.getClass().getName());
+                yield false;
+            }
+        };
+        if(!result) {
+            throw new PrinterAbortException();
+        }
+        return true;
     }
 
     /**

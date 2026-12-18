@@ -408,6 +408,12 @@
                             <button type="button" class="btn btn-default" onclick="printImage();">Print Image</button>
                             <button id="pxlDropBtn" type="button" class="btn btn-primary" onclick="printFileDrop(event);" data-type="pixel"></button>
                             <label for="fileUpload" type="button" class="btn btn-default upload-button"><i class="fa fa-folder-open-o"></i> Upload a file...</label>
+                            <span class="pull-right">
+                                <input type="checkbox" value="" id="showDialog">
+                                <label class="tip" for="showDialog" data-toggle="tooltip" title="Shows a print dialog prior to printing (Pixel Only)">
+                                    Show print dialog
+                                </label>
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -555,6 +561,8 @@
                                                 (
                                                 <label for="pxlMarginsActive" class="inline">Individual:</label>
                                                 <input type="checkbox" id="pxlMarginsActive" onclick="checkGroupActive('pxlMarginsActive', 'pxlMarginsGroup', 'pxlMargins');">
+                                                <label for="pxlMarginsAuto" class="inline">Auto:</label>
+                                                <input type="checkbox" id="pxlMarginsAuto" onclick="toggleAutoMargins()">
                                                 )
                                                 <input type="number" step="any" id="pxlMargins" class="form-control" />
                                             </div>
@@ -3071,6 +3079,16 @@
 
         $("#qz-alert").append(alert);
     }
+    
+    function toggleAutoMargins() {
+        var checked = isChecked($("#pxlMarginsAuto"));
+        if(checked) {
+            $('#pxlMarginsGroup').hide();
+            $('#pxlMargins').hide();
+        } else {
+            $('#pxlMarginsActive').click().click(); // resets individual
+        }
+    }
 
     //checkId = toggle checkbox, groupId = group/element to show, toggleId = group/element to hide
     function checkGroupActive(checkId, groupId, toggleId) {
@@ -3322,7 +3340,9 @@
         }
 
         var pxlMargins = includedValue($("#pxlMargins"));
-        if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
+        if (isChecked($("#pxlMarginsAuto"))) {
+            pxlMargins = "auto";
+        } else if (isChecked($("#pxlMarginsActive"), cleanConditions['pxlMarginsActive'])) {
             pxlMargins = {
                 top: $("#pxlMarginsTop").val(),
                 right: $("#pxlMarginsRight").val(),
@@ -3348,6 +3368,7 @@
                             forceRaw: includedValue($("#rawForceRaw"), isChecked($("#rawForceRaw"), cleanConditions['rawForceRaw'])),
                             encoding: includedValue($("#rawEncoding")),
                             spool: { size: spoolSize, end: includedValue($("#rawSpoolEnd")) },
+                            showDialog: isChecked($("#showDialog")),
 
                             bounds: pxlBounds,
                             colorType: includedValue($("#pxlColorType")),

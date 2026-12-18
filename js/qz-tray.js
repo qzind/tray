@@ -433,6 +433,7 @@ var qz = (function() {
                             //algorithm can be declared before a connection, check for incompatibilities now that we have one
                             _qz.compatible.algorithm(true);
                         }).then(function() {
+                            cert = _qz.compatible.certificate(cert);
                             _qz.websocket.connection.sendData({ certificate: cert, promise: openPromise });
                         });
                     }
@@ -521,6 +522,7 @@ var qz = (function() {
                 rasterize: false,
                 rotation: 0,
                 scaleContent: true,
+                showDialog: false,
                 size: null,
                 units: 'in',
 
@@ -941,6 +943,17 @@ var qz = (function() {
         },
 
         compatible: {
+            /** Converts standard certificate chains for previous versions */
+            certificate: function(cert) {
+                var legacyDelimiter = "--START INTERMEDIATE CERT--";
+
+                if (typeof cert !== "string" || _qz.tools.versionCompare(2, 3, 1) >= 0 || cert.indexOf(legacyDelimiter) >= 0) {
+                    return cert;
+                }
+
+                return cert.replace(/(-----END CERTIFICATE-----)(\s+)(?=-----BEGIN CERTIFICATE-----)/, "$1$2" + legacyDelimiter + "$2");
+            },
+
             /** Converts message format to a previous version's */
             data: function(printData) {
                 // special handling for Uint8Array
@@ -1646,7 +1659,7 @@ var qz = (function() {
              *  @param {string} [options.interpolation='bicubic'] Valid values <code>[bicubic | bilinear | nearest-neighbor]</code>. Controls how images are handled when resized.
              *  @param {string} [options.jobName=null] Name to display in print queue.
              *  @param {boolean} [options.legacy=false] If legacy style printing should be used.
-             *  @param {Object|number} [options.margins=0] If just a number is provided, it is used as the margin for all sides.
+             *  @param {Object|number|boolean|string} [options.margins=0] If just a number is provided, it is used as the margin for all sides.  If "auto" or true is provided, it'll use the printer's default margins
              *   @param {number} [options.margins.top=0]
              *   @param {number} [options.margins.right=0]
              *   @param {number} [options.margins.bottom=0]
@@ -1659,7 +1672,10 @@ var qz = (function() {
              *                                             Specifying <code>[options.density]</code> for PDF print formats will set this to <code>true</code>.
              *  @param {number} [options.rotation=0] Image rotation in degrees.
              *  @param {boolean} [options.scaleContent=true] Scales print content to page size, keeping ratio.
-             *  @param {Object} [options.size=null] Paper size.
+             *  @param {boolean|string} [options.showDialog=false] Shows the platform print dialog prior to printing. Not supported for raw printing.
+             *                                                     Valid string values are <code>[common | native]</code> <code>true</code> defaults to <code>"native"</code> for platforms that support it.
+             *  @param {Object|string} [options.size=null] Paper size. For PDF, if <code>inherit</code> is specified, size information is read from the PDF page dimensions.
+             *                                             Inherited sizes ignore <code>size.width</code>, <code>size.height</code>, <code>options.units</code> but honor <code>options.margins</code>.
              *   @param {number} [options.size.width=null] Page width.
              *   @param {number} [options.size.height=null] Page height.
              *   @param {boolean} [options.size.custom=false] If the provided page size is not included in the driver.

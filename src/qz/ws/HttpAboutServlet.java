@@ -3,22 +3,20 @@ package qz.ws;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
-import org.eclipse.jetty.servlet.DefaultServlet;
+import org.eclipse.jetty.ee8.servlet.DefaultServlet;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.eclipse.jetty.servlet.FilterHolder;
+import org.eclipse.jetty.ee8.servlet.FilterHolder;
 import qz.common.AboutInfo;
 import qz.installer.apps.locator.AppFamily;
 import qz.installer.certificate.CertificateManager;
 import qz.ui.component.IconCache;
-import qz.utils.ByteUtilities;
 import qz.utils.FileUtilities;
 import qz.utils.ImageUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -27,7 +25,6 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static qz.common.Constants.*;
-import static qz.ui.component.IconCache.*;
 import static qz.ui.component.IconCache.Icon.*;
 
 /**
@@ -36,6 +33,9 @@ import static qz.ui.component.IconCache.Icon.*;
 public class HttpAboutServlet extends DefaultServlet {
     private static final Logger log = LogManager.getLogger(HttpAboutServlet.class);
     private static final int JSON_INDENT = 2;
+    
+    // Toggles on/off the experimental "/restart" page for browser restart support
+    private static final boolean RESTART_PAGE_ENABLED = false;
 
     private static final String FAVICON = String.format("data:image/png;base64,%s", ImageUtilities.imageToBase64(LOGO_ICON, "png"));
     // TODO: Remove when portal adds "BRAND_COLOR_HEX" value
@@ -103,7 +103,7 @@ public class HttpAboutServlet extends DefaultServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if(!"/restart".equals(request.getServletPath())) {
+        if(!RESTART_PAGE_ENABLED || !"/restart".equals(request.getServletPath())) {
             return;
         }
 
@@ -139,7 +139,7 @@ public class HttpAboutServlet extends DefaultServlet {
     }
 
     private boolean interceptRestartRequest(HttpServletRequest request, HttpServletResponse response) {
-        if(!"/restart".equals(request.getServletPath())) {
+        if(!RESTART_PAGE_ENABLED || !"/restart".equals(request.getServletPath())) {
             return false;
         }
 
@@ -155,7 +155,8 @@ public class HttpAboutServlet extends DefaultServlet {
             fieldMap.put("%RESTART_TITLE%", IS_REBRANDED ? "Oh Snap" : "Oh Sheet");
             fieldMap.put("%RESTART_PID%", pid);
             fieldMap.put("%BRAND_COLOR%", BRAND_COLOR);
-            fieldMap.put("%RESTART_CHALLENGE%", SystemUtilities.calculatePidChallenge(pid, SALT_LENGTH_RESTART));
+            // TODO: Guard this challenge from being re-used to restart QZ Tray
+            // fieldMap.put("%RESTART_CHALLENGE%", SystemUtilities.calculatePidChallenge(pid, SALT_LENGTH_RESTART));
             fieldMap.put("%RESTART_SVG%", FileUtilities.readSvgAsset(getClass(),"resources/restart-graphic.svg"));
             fieldMap.put("%POLICY_URL%", parseApp(request) == AppFamily.FIREFOX ? "about:policies" : "about:policy");
             String display = FileUtilities.configureAssetToString(getClass(),"resources/restart-required.html.in", fieldMap);

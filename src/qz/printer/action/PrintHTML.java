@@ -12,6 +12,7 @@ package qz.printer.action;
 
 import com.sun.javafx.print.PrintHelper;
 import com.sun.javafx.print.Units;
+import com.sun.javafx.tk.PrintPipeline;
 import javafx.print.*;
 import org.apache.commons.io.IOUtils;
 import org.codehaus.jettison.json.JSONArray;
@@ -28,6 +29,7 @@ import qz.printer.action.raw.LanguageType;
 import qz.utils.ByteUtilities;
 import qz.utils.PrintingUtilities;
 
+import javax.print.attribute.HashPrintRequestAttributeSet;
 import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.standard.Copies;
 import javax.print.attribute.standard.CopiesSupported;
@@ -276,6 +278,7 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
 
             settings.setCopies(pxlOpts.getCopies());
             log.trace("{}", settings.toString());
+            showPrintDialog(pxlOpts, job, output, null);
 
             //javaFX lies about this value, so pull from original print service
             CopiesSupported cSupport = (CopiesSupported)output.getPrintService()
@@ -313,6 +316,7 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
         PageFormat page = job.getPageFormat(null);
 
         PrintRequestAttributeSet attributes = applyDefaultSettings(pxlOpts, page, output.getSupportedMedia());
+        showPrintDialog(pxlOpts, job, output, attributes);
 
         //setup swing ui
         JFrame legacyFrame = new JFrame(pxlOpts.getJobName(Constants.HTML_PRINT));
@@ -471,5 +475,70 @@ public class PrintHTML extends PrintImage implements PrintProcessor {
         }
 
         return bi;
+    }
+
+    /**
+     * Try to calculate a default paper size for the JavaFX print dialog
+     */
+    public static PageLayout getPageLayout(PrinterJob job, PrintOptions.Pixel pxlOpts) {
+        Printer printer = job.getPrinter();
+        PageLayout layout = null;
+        if(printer != null) {
+            if (pxlOpts.getSize() != null && !pxlOpts.getSize().isInherited()) {
+                // try to select the size if it's well-known
+                Paper matchedPaper = matchPaper(printer, pxlOpts);
+                if(matchedPaper != null) {
+                    layout = printer.createPageLayout(
+                            matchedPaper,
+                            PageOrientation.PORTRAIT,
+                            Printer.MarginType.HARDWARE_MINIMUM
+                    );
+                }
+            }
+            if(layout == null) {
+                // fallback to default
+                return printer.getDefaultPageLayout();
+            }
+        }
+        return null;
+    }
+
+    private static Paper matchPaper(Printer printer, PrintOptions.Pixel pxlOpts) {
+        PrintOptions.Size size = pxlOpts.getSize();
+        PrintOptions.Unit units = pxlOpts.getUnits();
+        
+        float tolerance = 3.6f; // ~0.05 inches
+        Paper matchedPaper = null;
+        double bestDelta = Double.MAX_VALUE;
+        double targetW = size.getWidth() * units.toInches() * 72.0;
+        double targetH = size.getHeight() * units.toInches() * 72.0;
+        for(Paper paper : printer.getPrinterAttributes().getSupportedPapers()) {
+            double delta = Math.abs(paper.getWidth() - targetW)
+                    + Math.abs(paper.getHeight() - targetH);
+            if (delta < bestDelta && delta <= tolerance) {
+                bestDelta = delta;
+                matchedPaper = paper;
+            }
+        }
+        return matchedPaper;
+    }
+
+    /**
+     * Use reflection to obtain the underlying <code>PrintRequestAttributeSet</code> used by JavaFX for manipulating the dialog type.
+     * TODO: Remove this workaround when JDK-8400246 is fixed
+     */
+    public static PrintRequestAttributeSet getAttributes(PrinterJob job) {
+        try {
+            PrintPipeline.getPrintPipeline().createPrinterJob(job);
+            Field impl = PrinterJob.class.getDeclaredField("jobImpl");
+            impl.setAccessible(true);
+            Object j2dJob = impl.get(job);
+            Field attrs = j2dJob.getClass().getDeclaredField("printReqAttrSet");
+            attrs.setAccessible(true);
+            return (PrintRequestAttributeSet)attrs.get(j2dJob);
+        } catch(ReflectiveOperationException e) {
+            log.warn("Unable to obtain PrintRequestAttributeSet from PrinterJob", e);
+        }
+        return new HashPrintRequestAttributeSet();
     }
 }

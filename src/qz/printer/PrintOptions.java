@@ -1,22 +1,22 @@
 package qz.printer;
 
+import javafx.print.*;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import qz.App;
 import qz.common.Sluggable;
 import qz.utils.LoggerUtilities;
 import qz.utils.PrintingUtilities;
 import qz.utils.StringUtilities;
 import qz.utils.SystemUtilities;
 
+import javax.print.attribute.PrintRequestAttributeSet;
 import javax.print.attribute.ResolutionSyntax;
 import javax.print.attribute.Size2DSyntax;
-import javax.print.attribute.standard.Chromaticity;
-import javax.print.attribute.standard.OrientationRequested;
-import javax.print.attribute.standard.PrinterResolution;
-import javax.print.attribute.standard.Sides;
+import javax.print.attribute.standard.*;
 import java.awt.*;
 import java.awt.print.PageFormat;
 import java.awt.print.PrinterException;
@@ -298,7 +298,15 @@ public class PrintOptions {
                 }
             } else {
                 try { m.setAll(configOpts.getDouble("margins")); }
-                catch(JSONException e) { LoggerUtilities.optionWarn(log, "double", "margins", configOpts.opt("margins")); }
+                catch(JSONException ignore1) {
+                    try {m.auto = configOpts.getBoolean("margins");}
+                    catch(JSONException ignore2) {
+                        try {m.auto = "auto".equals(configOpts.getString("margins"));}
+                        catch(JSONException ignore3) {
+                            LoggerUtilities.optionWarn(log, "double|boolean|string", "margins", configOpts.opt("margins"));
+                        }
+                    }
+                }
             }
 
             psOptions.margins = m;
@@ -345,6 +353,27 @@ public class PrintOptions {
             try { psOptions.scaleContent = configOpts.getBoolean("scaleContent"); }
             catch(JSONException e) { LoggerUtilities.optionWarn(log, "boolean", "scaleContent", configOpts.opt("scaleContent")); }
         }
+        if (!configOpts.isNull("showDialog")) {
+            try { psOptions.showDialog = configOpts.getBoolean("showDialog") ? DialogTypeSelection.NATIVE : null; }
+            catch(JSONException ignore) {
+                try {
+                    psOptions.showDialog = switch(configOpts.getString("showDialog").toLowerCase(Locale.ENGLISH)) {
+                        case "common" -> DialogTypeSelection.COMMON;
+                        case "native" -> DialogTypeSelection.NATIVE;
+                        default -> null;
+                    };
+                }
+                catch(JSONException e) { LoggerUtilities.optionWarn(log, "boolean|string", "showDialog", configOpts.opt("showDialog")); }
+            }
+        }
+        if(psOptions.showDialog != null) {
+            if(!App.isHeadless()) {
+                log.info("Print dialog will be shown before printing");
+            } else {
+                log.warn("Print dialog cannot be shown in headless environment, ignoring");
+                psOptions.showDialog = null;
+            }
+        }
         if (!configOpts.isNull("size")) {
             Size s = new Size();
             JSONObject subSize = configOpts.optJSONObject("size");
@@ -367,6 +396,11 @@ public class PrintOptions {
                     log.warn("Page size has been set without dimensions, using default");
                 } else {
                     psOptions.size = s;
+                }
+            } else if ("inherit".equals(configOpts.optString("size"))) {
+                switch(format) {
+                    case PDF -> psOptions.size = new Size(true);
+                    default -> log.warn("Page size 'inherit' is only supported for PDFs currently, using default");
                 }
             } else {
                 LoggerUtilities.optionWarn(log, "JSONObject", "size", configOpts.opt("size"));
@@ -494,6 +528,7 @@ public class PrintOptions {
         private boolean rasterize = true;                                           //Whether documents are rasterized before printing
         private double rotation = 0;                                                //Image rotation
         private boolean scaleContent = true;                                        //Adjust paper size for best image fit
+        private DialogTypeSelection showDialog = null;                              //Platform print dialog type (null is no dialog)
         private Size size = null;                                                   //Paper size
         private Unit units = Unit.INCH;                                             //Units for density, margins, size
 
@@ -570,6 +605,10 @@ public class PrintOptions {
             return scaleContent;
         }
 
+        public DialogTypeSelection getShowDialog() {
+            return showDialog;
+        }
+
         public Size getSize() {
             return size;
         }
@@ -577,10 +616,62 @@ public class PrintOptions {
         public Unit getUnits() {
             return units;
         }
+
+        /**
+         * Copies JobSettings entries from showPrintDialog() back to PrintOptions.Pixel
+         */
+        public void sync(JobSettings jobSettings) {
+            colorType = ColorType.from(jobSettings.getPrintColor());
+            if(jobSettings.getPrintSides() != null) {
+                duplex = switch(jobSettings.getPrintSides()) {
+                    case DUPLEX -> Sides.DUPLEX;
+                    case TUMBLE -> Sides.TUMBLE;
+                    default -> Sides.ONE_SIDED;
+                };
+            }
+            orientation = Orientation.from(jobSettings.getPageLayout());
+            copies = jobSettings.getCopies();
+            size = Size.from(jobSettings.getPageLayout().getPaper(), units);
+            margins = Margins.from(jobSettings.getPageLayout());
+        }
+
+        /**
+         * Copies PrintRequestAttributeSet entries from showPrintDialog() back to PrintOptions.Pixel
+         */
+        public void sync(PrintRequestAttributeSet attributeSet) {
+            Class<?>[] attributes = {
+                    Chromaticity.class,
+                    Sides.class,
+                    OrientationRequested.class,
+                    Copies.class,
+                    PrinterResolution.class,
+                    Media.class,
+                    MediaPrintableArea.class,
+                    };
+
+            for(Class<?> attribute : attributes) {
+                Object val;
+                if((val = attributeSet.get(attribute)) != null) {
+                    switch(val) {
+                        case Chromaticity chromaticity-> colorType = ColorType.from(chromaticity);
+                        case Sides sides -> duplex = sides;
+                        case OrientationRequested orientationRequested -> orientation = Orientation.from(orientationRequested);
+                        case Copies copiesObj -> copies = copiesObj.getValue();
+                        case PrinterResolution resolution -> {
+                            density = resolution.getFeedResolution(units.getDPIUnits());
+                            crossDensity = resolution.getCrossFeedResolution(units.getDPIUnits());
+                        }
+                        case MediaSizeName mediaSizeName -> size = Size.from(mediaSizeName, units);
+                        case MediaPrintableArea mediaPrintableArea -> margins = Margins.from(mediaPrintableArea, (Media)attributeSet.get(Media.class), units);
+                        default -> log.warn("Cannot map attribute {} to PrintOptions.Pixel field", val.getClass().getSimpleName());
+                    }
+                }
+            }
+        }
     }
 
     /** PrintService Defaults **/
-    public class Default {
+    public static class Default {
         private double density;
         private Size pageSize;
 
@@ -597,15 +688,20 @@ public class PrintOptions {
     // Sub options //
 
     /** Pixel page size options */
-    public class Size {
+    public static class Size {
         private double width = -1;  //Page width
         private double height = -1; //Page height
         private boolean custom = false; //Force a custom size
+        private boolean inherited = false; //Force size to be inherited from content
 
         public Size() {}
 
         public Size(double width, double height) {
             this(width, height, false);
+        }
+
+        public Size(boolean inherited) {
+            this.inherited = inherited;
         }
 
         public Size(double width, double height, boolean custom) {
@@ -625,14 +721,36 @@ public class PrintOptions {
         public boolean isCustom() {
             return custom;
         }
+
+        // TODO: Make Size parsing non-null
+        public boolean isInherited() { return inherited; }
+        
+        static Size from(MediaSizeName mediaSizeName, Unit unit) {
+            MediaSize mediaSize = MediaSize.getMediaSizeForName(mediaSizeName);
+            if (mediaSize == null) {
+                return null;
+            }
+
+            float x = mediaSize.getX(unit.getMediaSizeUnits());
+            float y = mediaSize.getY(unit.getMediaSizeUnits());
+            return new Size(x, y, false);
+        }
+        
+        static Size from(Paper paper, Unit unit) {
+            // JavaFX supplies the accepted dimensions without a MediaSizeName
+            double pointsPerUnit = 72d * unit.toInches();
+            return new Size(paper.getWidth() / pointsPerUnit, paper.getHeight() / pointsPerUnit, true);
+        }
+
     }
 
     /** Pixel page margins options */
-    public class Margins {
+    public static class Margins {
         private double top = 0;     //Top page margin
         private double right = 0;   //Right page margin
         private double bottom = 0;  //Bottom page margin
         private double left = 0;    //Left page margin
+        boolean auto = false;
 
         private void setAll(double margin) {
             top = margin;
@@ -641,6 +759,9 @@ public class PrintOptions {
             left = margin;
         }
 
+        public boolean isAuto() {
+            return this.auto;
+        }
 
         public double top() {
             return top;
@@ -656,6 +777,47 @@ public class PrintOptions {
 
         public double left() {
             return left;
+        }
+        
+        public static Margins from(PageLayout pageLayout) {
+            Margins margins = new Margins();
+            margins.left = pageLayout.getLeftMargin();
+            margins.top = pageLayout.getTopMargin();
+            margins.right = pageLayout.getRightMargin();
+            margins.bottom = pageLayout.getBottomMargin();
+            return margins;
+        }
+        
+        public static Margins from(MediaPrintableArea mpa, Media media, Unit units) {
+            if(!(media instanceof MediaSizeName)) {
+                return null;
+            }
+            int unit = units.getMediaSizeUnits();
+            MediaSize mediaSize = MediaSize.getMediaSizeForName((MediaSizeName)media);
+            if (mediaSize != null) {
+                float paperWidth = mediaSize.getX(unit);
+                float paperHeight = mediaSize.getY(unit);
+
+                float leftMargin = mpa.getX(unit);
+                float topMargin = mpa.getY(unit);
+                float rightMargin = paperWidth - (leftMargin + mpa.getWidth(unit));
+                float bottomMargin = paperHeight - (topMargin + mpa.getHeight(unit));
+                
+                Margins margins = new Margins();
+                margins.left = leftMargin;
+                margins.right = rightMargin;
+                margins.top = topMargin;
+                margins.bottom = bottomMargin;
+                log.debug("Converted MediaPrintableArea {} -> Margins {}", mpa, margins);
+                
+                return margins;
+            }
+            return null;
+        }
+        
+        @Override
+        public String toString() {
+            return String.format("[top: %s, right: %s, bottom: %s, left: %s]", top, right, bottom, left);
         }
     }
 
@@ -742,6 +904,26 @@ public class PrintOptions {
             this.degreesRot = degreesRot;
         }
 
+        static Orientation from(OrientationRequested orientationRequested) {
+            for(Orientation orientation : values()) {
+                if(orientationRequested == orientation.orientationRequested) {
+                    return orientation;
+                }
+            }
+            return null;
+        }
+
+        static Orientation from(PageLayout pageLayout) {
+            if(pageLayout == null || pageLayout.getPageOrientation() == null) {
+                return null;
+            }
+            return switch(pageLayout.getPageOrientation()) {
+                case REVERSE_PORTRAIT -> Orientation.REVERSE_PORTRAIT;
+                case LANDSCAPE -> Orientation.LANDSCAPE;
+                case REVERSE_LANDSCAPE -> Orientation.REVERSE_LANDSCAPE;
+                default -> Orientation.PORTRAIT;
+            };
+        }
 
         public OrientationRequested getAsOrientRequested() {
             return orientationRequested;
@@ -775,6 +957,24 @@ public class PrintOptions {
             this.chromatic = chromatic;
         }
 
+        static ColorType from(Chromaticity chromatic) {
+            for(ColorType colorType : values()) {
+                if(colorType.chromatic == chromatic) {
+                    return colorType;
+                }
+            }
+            return ColorType.DEFAULT;
+        }
+        
+        static ColorType from(PrintColor printColor) {
+            if(printColor == null) {
+                return DEFAULT;
+            }
+            return switch(printColor) {
+                case COLOR -> COLOR;
+                case MONOCHROME -> GRAYSCALE;
+            };
+        }
 
         public Chromaticity getAsChromaticity() {
             return chromatic;

@@ -4,8 +4,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.App;
 import qz.common.Sluggable;
-import qz.ui.Themeable;
-import qz.ui.component.IconCache;
 import qz.ui.tray.fallback.DummyTrayIcon;
 import qz.ui.tray.fallback.TaskBarTrayIcon;
 import qz.ui.tray.linux.LinuxTrayIcon;
@@ -22,10 +20,13 @@ import static qz.App.getUserPrefs;
 import static qz.utils.ArgValue.TRAY_SYSTEMTRAY_TYPE;
 
 /**
- * Wrapper class to allow popup menu on a tray-less OS
+ * Utility class for detecting and loading the best System Tray
+ * 
  * @author Tres Finocchiaro
  */
-public class TrayDetector implements Themeable {
+public class TrayDetector {
+    private static final Logger log = LogManager.getLogger(TrayDetector.class);
+    
     enum TrayType implements Sluggable {
         MAC(MacTrayIcon::new),
         WINDOWS(WindowsTrayIcon::new),
@@ -74,13 +75,8 @@ public class TrayDetector implements Themeable {
             return supplier.get();
         }
     }
-    
-    private static final Logger log = LogManager.getLogger(TrayDetector.class);
-    
-    private Trayable tray = null;
-    public Trayable tray() { return tray; }
-    
-    TrayType trayType;
+
+    private TrayType trayType;
     
     public TrayDetector() {
         this(TrayType.parse(PrefsSearch.getString(TRAY_SYSTEMTRAY_TYPE, getUserPrefs(), App.getTrayProperties())));
@@ -95,7 +91,7 @@ public class TrayDetector implements Themeable {
     }
     
     private Trayable activate(TrayType trayType) {
-        tray = (this.trayType = trayType).getTray();
+        Trayable tray = (this.trayType = trayType).getTray();
         if(tray != null && tray.attach()) {
             return tray;
         }
@@ -107,30 +103,5 @@ public class TrayDetector implements Themeable {
             default -> throw new UnsupportedOperationException(); // we should never get here
         };
         return tray;
-    }
-
-    public Trayable getTaskbar() { return tray; }
-
-    public void setIcon(IconCache.Icon icon) {
-        tray.setIcon(icon);
-    }
-
-    public void setToolTip(String tooltip) {
-        tray.setToolTip(tooltip);
-    }
-
-    public void setJPopupMenu(JPopupMenu popup) {
-        tray.setJPopupMenu(popup);
-    }
-
-    public void displayMessage(String caption, String text, TrayIcon.MessageType level) {
-        tray.displayMessage(caption, text, level);
-    }
-
-    @Override
-    public void refresh() {
-        if(tray instanceof Themeable) {
-            ((Themeable)tray).refresh();
-        }
     }
 }

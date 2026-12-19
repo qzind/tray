@@ -37,26 +37,8 @@ public class TrayDetectorTests {
     void testSelection(TrayType trayType) {
         log.debug("TrayType: {}", trayType);
         TrayDetector trayDetector = new TrayDetector(trayType);
-        trayDetector.init();
-        Object tray = trayDetector.activate();
-        switch(tray) {
-            case TrayIcon trayIcon -> {
-                Assert.assertNotNull(tray);
-                try {
-                    trayIcon.setImage(IconCache.getInstance().getImage(IconCache.Icon.TRAY_READY));
-                } catch(Throwable t) {
-                    Assert.fail(t.toString());
-                }
-            }
-            case Trayable trayable -> {
-                Assert.assertNotNull(tray);
-                try {
-                    trayable.setIcon(IconCache.Icon.TRAY_READY);
-                } catch(Throwable t) {
-                    Assert.fail(t.toString());
-                }
-            }
-            default -> Assert.fail();
-        }
+        Trayable tray = trayDetector.activate();
+        Assert.assertNotNull(tray);
+        tray.setIcon(IconCache.Icon.TRAY_READY);
     }
 }

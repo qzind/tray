@@ -102,7 +102,7 @@ public class TrayDetector implements Themeable {
         
         // if we failed to attach, try to activate the next best option
         tray = switch(trayType) {
-            case MAC, WINDOWS, LINUX -> activate(TrayType.TASKBAR); // recurse
+            case AUTO, MAC, WINDOWS, LINUX -> activate(TrayType.TASKBAR); // recurse
             case TASKBAR -> activate(TrayType.NONE); // recurse
             default -> throw new UnsupportedOperationException(); // we should never get here
         };

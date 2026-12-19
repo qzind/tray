@@ -102,7 +102,9 @@ public class AwtMenuItemWrapper {
     public static PopupMenu wrapAll(JPopupMenu swingPopup) {
         PopupMenu popup = new PopupMenu();
         wrapAll(popup, swingPopup.getComponents());
-        popup.addNotify();
+        if(popup.getParent() instanceof Component) {
+            popup.addNotify();
+        }
         return popup;
     }
 

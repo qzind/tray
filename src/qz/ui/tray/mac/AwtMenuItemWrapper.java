@@ -98,4 +98,26 @@ public class AwtMenuItemWrapper {
             case null, default -> new MenuItem("Error");
         };
     }
+
+    public static PopupMenu wrapAll(JPopupMenu swingPopup) {
+        PopupMenu popup = new PopupMenu();
+        wrapAll(popup, swingPopup.getComponents());
+        popup.addNotify();
+        return popup;
+    }
+
+    /**
+     * Convert an array of Swing menu components to its AWT equivalent
+     * @param menu PopupMenu to receive new components
+     * @param components Array of components to recurse over
+     */
+    public static void wrapAll(Menu menu, Component[] components) {
+        for (Component c : components) {
+            MenuItem item = AwtMenuItemWrapper.wrap(c);
+            menu.add(item);
+            if (item instanceof Menu) {
+                wrapAll((Menu)item, ((JMenu)c).getMenuComponents());
+            }
+        }
+    }
 }

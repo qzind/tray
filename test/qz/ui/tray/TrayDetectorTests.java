@@ -9,15 +9,14 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import qz.App;
 import qz.ui.component.IconCache;
-import qz.ui.tray.fallback.FallbackIcon;
 
 import java.awt.*;
 import java.util.ArrayList;
 
-import static qz.ui.tray.TrayWrapper.*;
+import static qz.ui.tray.TrayDetector.*;
 
-public class TrayWrapperTests {
-    private static final Logger log = LogManager.getLogger(TrayWrapperTests.class);
+public class TrayDetectorTests {
+    private static final Logger log = LogManager.getLogger(TrayDetectorTests.class);
 
     @BeforeClass
     public void setup() {
@@ -37,9 +36,9 @@ public class TrayWrapperTests {
     @Test(dataProvider = "selections")
     void testSelection(TrayType trayType) {
         log.debug("TrayType: {}", trayType);
-        TrayWrapper trayWrapper = new TrayWrapper(trayType);
-        trayWrapper.init();
-        Object tray = trayWrapper.activate();
+        TrayDetector trayDetector = new TrayDetector(trayType);
+        trayDetector.init();
+        Object tray = trayDetector.activate();
         switch(tray) {
             case TrayIcon trayIcon -> {
                 Assert.assertNotNull(tray);
@@ -49,10 +48,10 @@ public class TrayWrapperTests {
                     Assert.fail(t.toString());
                 }
             }
-            case FallbackIcon fallbackIcon -> {
+            case Trayable trayable -> {
                 Assert.assertNotNull(tray);
                 try {
-                    fallbackIcon.setIcon(IconCache.Icon.TRAY_READY);
+                    trayable.setIcon(IconCache.Icon.TRAY_READY);
                 } catch(Throwable t) {
                     Assert.fail(t.toString());
                 }

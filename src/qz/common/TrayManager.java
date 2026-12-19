@@ -22,7 +22,8 @@ import qz.printer.PrintServiceMatcher;
 import qz.printer.action.html.WebApp;
 import qz.ui.*;
 import qz.ui.component.IconCache;
-import qz.ui.tray.TrayWrapper;
+import qz.ui.tray.TrayDetector;
+import qz.ui.tray.Trayable;
 import qz.utils.*;
 import qz.ws.PrintSocketServer;
 import qz.ws.SingleInstanceChecker;
@@ -31,7 +32,6 @@ import qz.ws.substitutions.Substitutions;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.desktop.QuitResponse;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
@@ -59,7 +59,7 @@ public class TrayManager {
     private final IconCache iconCache;
 
     // Custom swing pop-up menu
-    private TrayWrapper tray;
+    private Trayable tray;
 
     private ConfirmDialog confirmDialog;
     private final GatewayDialog gatewayDialog;
@@ -111,10 +111,9 @@ public class TrayManager {
         iconCache = IconCache.getInstance();
 
         if(!isHeadless()) {
-            tray = new TrayWrapper();
+            tray = new TrayDetector().activate();
             tray.setIcon(TRAY_LOADING);
             tray.setToolTip(name);
-            tray.activate();
         }
 
         // TODO: Remove when fixed upstream.  See issue #393
@@ -199,8 +198,8 @@ public class TrayManager {
      * Builds the swing pop-up menu with the specified items
      */
     private void addMenuItems() {
-        if(tray != null && tray.getTaskbar() instanceof Component) {
-            componentList.add((Component)tray.getTaskbar());
+        if(tray instanceof Component) {
+            componentList.add((Component)tray);
         }
         JPopupMenu popup = new JPopupMenu();
         componentList.add(popup);

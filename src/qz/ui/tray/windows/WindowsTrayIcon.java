@@ -1,6 +1,8 @@
 package qz.ui.tray.windows;
 
+import qz.ui.ThemeUtilities;
 import qz.ui.component.IconCache;
+import qz.ui.component.iconcache.Saturation;
 import qz.ui.tray.AbstractSwingTrayIcon;
 import qz.ui.tray.TrayMenu;
 import qz.utils.SystemUtilities;
@@ -30,7 +32,9 @@ public class WindowsTrayIcon extends AbstractSwingTrayIcon implements TrayMenu.W
 
     @Override
     public void setIcon(IconCache.Icon icon) {
-        setImage(IconCache.getInstance().getImage(icon, size, SystemUtilities.isDarkTaskbar()));
+        // Older windows versions look bad with monochrome icons, check first
+        Saturation saturation = ThemeUtilities.getTraySaturation();
+        setImage(IconCache.getInstance().getImage(icon.getEqivelent(saturation), size, SystemUtilities.isDarkTaskbar()));
     }
 
     /**
@@ -48,7 +52,7 @@ public class WindowsTrayIcon extends AbstractSwingTrayIcon implements TrayMenu.W
 
 
     @Override
-    public Dimension getSize() {
+    public Dimension getTraySize() {
         return size;
     }
 }

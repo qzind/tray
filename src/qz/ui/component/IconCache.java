@@ -12,7 +12,6 @@ package qz.ui.component;
 
 import qz.common.Sluggable;
 import qz.ui.component.iconcache.*;
-import qz.utils.ImageUtilities;
 import qz.utils.SystemUtilities;
 
 import javax.swing.*;
@@ -99,9 +98,13 @@ public class IconCache {
             return slug;
         }
 
-        public Icon getIcon(Saturation sat) {
+        public Icon getEqivelent(Saturation sat) {
             return switch(sat) {
-                case MASK -> this;
+                case MASK -> switch(this) {
+                    case TRAY_READY_COLOR -> TRAY_READY;
+                    case TRAY_LOADING_COLOR -> TRAY_LOADING;
+                    default -> this;
+                };
                 default -> switch(this) {
                     case TRAY_READY -> TRAY_READY_COLOR;
                     case TRAY_LOADING -> TRAY_LOADING_COLOR;
@@ -219,6 +222,10 @@ public class IconCache {
 
     public ImageIcon getIcon(Icon i) {
         return getIcon(i, false);
+    }
+
+    public ImageIcon getIcon(Icon i, Dimension size) {
+        return getIcon(i, Theme.LIGHT, (int)size.getHeight());
     }
 
     ImageIcon getIcon(Icon i, Theme theme, int size) {

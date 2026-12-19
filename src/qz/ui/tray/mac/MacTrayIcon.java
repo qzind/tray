@@ -22,10 +22,7 @@ import java.awt.*;
 public class MacTrayIcon extends AbstractSwingTrayIcon {
     @Override
     public void setJPopupMenu(JPopupMenu source) {
-        final PopupMenu popup = new PopupMenu();
-        setPopupMenu(popup);
-        wrapAll(popup, source.getComponents());
-        popup.addNotify();
+        setPopupMenu(AwtMenuItemWrapper.wrapAll(source));
     }
 
     @Override
@@ -33,18 +30,10 @@ public class MacTrayIcon extends AbstractSwingTrayIcon {
         setImage(IconCache.getInstance().getImage(icon, getSize(), false));
     }
 
-    /**
-     * Convert an array of Swing menu components to its AWT equivalent
-     * @param menu PopupMenu to receive new components
-     * @param components Array of components to recurse over
-     */
-    private static void wrapAll(Menu menu, Component[] components) {
-        for (Component c : components) {
-            MenuItem item = AwtMenuItemWrapper.wrap(c);
-            menu.add(item);
-            if (item instanceof Menu) {
-                wrapAll((Menu)item, ((JMenu)c).getMenuComponents());
-            }
-        }
+
+
+    @Override
+    public Dimension getTraySize() {
+        return getSize();
     }
 }

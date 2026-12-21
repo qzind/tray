@@ -100,8 +100,8 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
 
     @Override
     public boolean attach() {
-        setVisible(true);
-        setState(ICONIFIED);
+        super.setVisible(true);
+        setExtendedState(JFrame.ICONIFIED);
         return true;
     }
 
@@ -111,7 +111,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
         if(!b) {
             setExtendedState(JFrame.ICONIFIED);
         } else {
-            super.setVisible(b);
+            super.setVisible(true);
             setExtendedState(JFrame.NORMAL);
         }
     }

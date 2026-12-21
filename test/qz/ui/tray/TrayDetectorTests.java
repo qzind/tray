@@ -20,10 +20,11 @@ public class TrayDetectorTests {
 
     @BeforeClass
     public void setup() {
-        if(App.isHeadless()) {
+        if(GraphicsEnvironment.isHeadless()) {
             throw new SkipException("Tests require a graphical environment");
         }
     }
+    
     @DataProvider
     public Object[][] selections() {
         ArrayList<Object[]> trayConstructors = new ArrayList<>();

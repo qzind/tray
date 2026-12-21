@@ -27,6 +27,7 @@ import static qz.ui.component.IconCache.Icon.*;
 public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable {
     private JLabel trayLabel;
     IconCache.Icon lastIcon;
+    ActionListener quitAction;
 
     public TaskBarTrayIcon() {
         super("...", IconCache.getInstance());
@@ -37,6 +38,12 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
     public void setJPopupMenu(JPopupMenu popup) {
         // Add a menu to the Task Bar if the system supports it
         setTaskBarMenu(popup);
+
+        // Assume the last item in the menu is "Exit", stash it for our "Quit" button
+        Component comp = popup.getComponent(popup.getComponents().length - 1);
+        if(comp instanceof JMenuItem item && item.getActionListeners().length > 0) {
+            addPanelButton("Quit", IconCache.Icon.EXIT_ICON, KeyEvent.VK_Q).addActionListener(item.getActionListeners()[0]);
+        }
         
         // Most systems don't support Task Bar menus, attach to a JLabel as well
         popup.addPopupMenuListener(new PopupMenuListener() {

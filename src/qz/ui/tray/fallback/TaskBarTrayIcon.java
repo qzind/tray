@@ -35,10 +35,10 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
 
     @Override
     public void setJPopupMenu(JPopupMenu popup) {
-        // Add a menu to the taskbar if the system supports it
+        // Add a menu to the Task Bar if the system supports it
         setTaskBarMenu(popup);
         
-        // Fallback
+        // Most systems don't support Task Bar menus, attach to a JLabel as well
         popup.addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuWillBecomeVisible(PopupMenuEvent e) {}
@@ -62,6 +62,10 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
         });
     }
 
+    /**
+     * Create a non-closable, minimized dialog with a system-tray-like JLabel that will allow interaction with
+     * the popup menu.
+     */
     private void initComponents() {
         trayLabel = new JLabel(String.format("%s %s", Constants.ABOUT_TITLE, Constants.VERSION));
         trayLabel.setBackground(UIManager.getColor("MenuItem.selectionBackground"));
@@ -91,7 +95,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
     @Override
     public void displayMessage(String caption, String text, TrayIcon.MessageType messageType) {
         // TODO: Display messages to the UI
-        DummyTrayIcon.message(caption, text, messageType);
+        DummyTrayIcon.message(caption, text, messageType); // send to logs
     }
 
     @Override
@@ -139,7 +143,12 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
         trayLabel.repaint();
         pack();
     }
-    
+
+    /**
+     * Attaches our menu to the taskbar.  This would *normally* solve our problem of a missing
+     * System Tray for systems that either don't support it or don't have it activated, but sadly
+     * support seems to be limited to macOS.
+     */
     @SuppressWarnings("UnusedReturnValue")
     private boolean setTaskBarMenu(JPopupMenu popup) {
         if (Taskbar.isTaskbarSupported()) {

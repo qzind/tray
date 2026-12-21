@@ -166,6 +166,15 @@ public class IconCacheTests {
         }
     }
 
+    @Test(dataProvider = "iconTheme", priority = 6)
+    public void testIncorrectSize(Icon icon, Theme theme) {
+        Cache svg = svgCache.getCache(icon, theme, 77);
+        Cache png = mixedCache.getCache(icon, theme, 77);
+        
+        Assert.assertNotNull(svg.getBufferedImage());
+        Assert.assertNotNull(png.getBufferedImage());
+    }
+
     /**
      * macOS tray icons require 25% padding
      */

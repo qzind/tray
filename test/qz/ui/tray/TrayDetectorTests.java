@@ -7,7 +7,6 @@ import org.testng.SkipException;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import qz.App;
 import qz.ui.component.IconCache;
 
 import java.awt.*;

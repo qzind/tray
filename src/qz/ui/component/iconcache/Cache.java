@@ -33,6 +33,7 @@ public class Cache {
         this.icon = icon;
         this.theme = theme;
         this.size = size;
+        this.format = Format.UNKNOWN;
         this.reliableForExtraction = false;
     }
 

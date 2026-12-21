@@ -10,6 +10,8 @@
 
 package qz.ui.component;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import qz.common.Sluggable;
 import qz.ui.component.iconcache.*;
 import qz.utils.SystemUtilities;
@@ -28,6 +30,8 @@ import static qz.ui.component.iconcache.Type.*;
 import static qz.ui.component.iconcache.Saturation.*;
 
 public class IconCache {
+    private static final Logger log = LogManager.getLogger(IconCache.class);
+    
     private static IconCache instance;
     private final Path resourcesPath;
 
@@ -210,6 +214,24 @@ public class IconCache {
     }
 
     /**
+     * Return an upscaled copy if the cache entry at the given size is missing
+     */
+    public synchronized Cache addCacheMiss(Icon icon, Theme theme, int desired) {
+        int closest = icon.getType().getClosestSize(desired);
+        Cache good = getCache(icon, theme, closest);
+        Cache missing = new Cache(icon, theme, desired);
+        missing.setImages(good, desired); // clone scaled
+        cacheMap.put(missing.getKey(), missing);
+        
+        this.
+                addMissingLoadingIcons().
+                addMissingThemeIcons().
+                setMaskColor();
+        
+        return missing;
+    }
+
+    /**
      * Returns the ImageIcon from cache
      *
      * @param i an IconCache.Icon
@@ -278,7 +300,14 @@ public class IconCache {
     }
 
     public Cache getCache(Icon i, Theme theme, int size) {
-        return cacheMap.get(Cache.getKey(i, theme, size));
+        Cache entry = cacheMap.get(Cache.getKey(i, theme, size));
+        synchronized(cacheMap) {
+            if(entry == null) {
+                entry = addCacheMiss(i, theme, size);
+                log.warn("Icon definition missing for '{}', we'll created a scaled copy instead", entry.getKey());
+            }
+        }
+        return entry;
     }
 
     public Cache getCache(Icon i, Theme theme) {

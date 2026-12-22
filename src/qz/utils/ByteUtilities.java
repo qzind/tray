@@ -69,7 +69,7 @@ public class ByteUtilities {
                     data[i] = (byte)(signedByte & 0xFF);
                 }
             } else if (hex.length() == 2) {
-                data = new byte[] {Byte.parseByte(hex)};
+                data = new byte[] {(byte)Integer.parseInt(hex, 16)};
             }
         }
 
@@ -255,12 +255,12 @@ public class ByteUtilities {
         if (endian == Endian.BIG) {
             for(int b = 0; b < length; b++) {
                 parsed <<= 8;
-                parsed += (int)lenBytes[b];
+                parsed += lenBytes[b] & 0xFF;
             }
         } else { //LITTLE endian
             for(int b = length - 1; b >= 0; b--) {
                 parsed <<= 8;
-                parsed += (int)lenBytes[b];
+                parsed += lenBytes[b] & 0xFF;
             }
         }
 

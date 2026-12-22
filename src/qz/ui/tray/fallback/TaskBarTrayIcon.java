@@ -48,6 +48,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
     private void initComponents() {
         JPanel menuPanel = new JPanel();
         JMenuBar menuBar = new JMenuBar();
+        menuPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, Constants.BORDER_PADDING, 0)); // mimics BasicDialog
         menuBar.setToolTipText(Constants.ABOUT_TITLE);
         trayMenu = new JMenu();
         menuBar.add(trayMenu);
@@ -146,7 +147,12 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
         if (Taskbar.isTaskbarSupported()) {
             Taskbar taskbar = Taskbar.getTaskbar();
             if(taskbar.isSupported(Taskbar.Feature.MENU)) {
-                taskbar.setMenu(AwtMenuItemWrapper.wrapAll(popup));
+                PopupMenu menu = AwtMenuItemWrapper.wrapAll(popup);
+                if(menu.getItemCount() > 0) {
+                    // Assume there's already a "Quit" available
+                    menu.remove(menu.getItemCount() - 1);
+                }
+                taskbar.setMenu(menu);
                 return true;
             }
         }

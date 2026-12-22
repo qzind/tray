@@ -11,9 +11,6 @@ import qz.ui.tray.mac.AwtMenuItemWrapper;
 import qz.utils.SystemUtilities;
 
 import javax.swing.*;
-import javax.swing.border.*;
-import javax.swing.event.PopupMenuEvent;
-import javax.swing.event.PopupMenuListener;
 import java.awt.*;
 import java.awt.event.*;
 
@@ -25,9 +22,8 @@ import static qz.ui.component.IconCache.Icon.*;
  * for systems that don't provided a real one to bind to
  */
 public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable {
-    private JLabel trayLabel;
     IconCache.Icon lastIcon;
-    ActionListener quitAction;
+    JMenu trayMenu;
 
     public TaskBarTrayIcon() {
         super("...", IconCache.getInstance());
@@ -38,35 +34,11 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
     public void setJPopupMenu(JPopupMenu popup) {
         // Add a menu to the Task Bar if the system supports it
         setTaskBarMenu(popup);
-
-        // Assume the last item in the menu is "Exit", stash it for our "Quit" button
-        Component comp = popup.getComponent(popup.getComponents().length - 1);
-        if(comp instanceof JMenuItem item && item.getActionListeners().length > 0) {
-            addPanelButton("Quit", IconCache.Icon.EXIT_ICON, KeyEvent.VK_Q).addActionListener(item.getActionListeners()[0]);
-        }
         
-        // Most systems don't support Task Bar menus, attach to a JLabel as well
-        popup.addPopupMenuListener(new PopupMenuListener() {
-            @Override
-            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {}
-            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                trayLabel.setOpaque(false);
-                trayLabel.repaint();
-            }
-
-            @Override
-            public void popupMenuCanceled(PopupMenuEvent e) {}
-        });
-        trayLabel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mousePressed(MouseEvent e) {
-                trayLabel.setOpaque(true);
-                trayLabel.repaint();
-                if(!popup.isVisible()) {
-                    popup.show(e.getComponent(), e.getX(), e.getY());
-                }
-            }
-        });
+        for(Component item: popup.getComponents()) {
+            trayMenu.add(item);
+        }
+        revalidate();
     }
 
     /**
@@ -74,12 +46,25 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
      * the popup menu.
      */
     private void initComponents() {
-        trayLabel = new JLabel(String.format("%s %s", Constants.ABOUT_TITLE, Constants.VERSION));
-        trayLabel.setBackground(UIManager.getColor("MenuItem.selectionBackground"));
-        trayLabel.setOpaque(false);
-        trayLabel.setBorder(new EmptyBorder(10, 10, 10, 10));
-        setContent(trayLabel, false);
+        JPanel menuPanel = new JPanel();
+        JMenuBar menuBar = new JMenuBar();
+        menuBar.setToolTipText(Constants.ABOUT_TITLE);
+        trayMenu = new JMenu();
+        menuBar.add(trayMenu);
+        menuPanel.add(menuBar);
+        trayMenu.setToolTipText(Constants.VERSION.toString());
+        ToolTipManager.sharedInstance().registerComponent(trayMenu);
 
+        JPanel headerPanel = new JPanel();
+        headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.PAGE_AXIS));
+        headerPanel.add(menuPanel);
+        headerPanel.add(new JSeparator());
+        
+        setHeader(headerPanel).setBorder(BorderFactory.createEmptyBorder());
+        JPanel content = new JPanel();
+        content.setVisible(false);
+        setContent(content, true);
+        
         // Only allow minimizing, never closing
         addWindowListener(new WindowAdapter() {
             @Override
@@ -97,6 +82,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
     @Override
     public void setToolTip(String tooltip) {
         setTitle(tooltip);
+        trayMenu.setToolTipText(tooltip);
     }
 
     @Override
@@ -140,14 +126,13 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
             default -> Pair.of(CANCEL_ICON, CANCEL_ICON);
         };
 
-        // Set the JLabel
-        trayLabel.setIcon(IconCache.getInstance().getIcon(icons.getLeft(), SystemUtilities.isDarkDesktop()));
+        // Set the JMenu icon
+        trayMenu.setIcon(IconCache.getInstance().getIcon(icons.getLeft(), SystemUtilities.isDarkDesktop()));
 
         // Set Task Bar
         setIconImages(IconCache.getInstance().getImages(icons.getRight()));
         setTaskBarIcon(IconCache.getInstance().getImage(icons.getRight(), getTraySize(), false));
         
-        trayLabel.repaint();
         pack();
     }
 

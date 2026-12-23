@@ -88,8 +88,12 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
 
     @Override
     public void displayMessage(String caption, String text, TrayIcon.MessageType messageType) {
-        // TODO: Display messages to the UI
-        DummyTrayIcon.message(caption, text, messageType); // send to logs
+        JOptionPane.showMessageDialog(this, text, caption, switch(messageType) {
+            case INFO -> JOptionPane.INFORMATION_MESSAGE;
+            case WARNING -> JOptionPane.WARNING_MESSAGE;
+            case ERROR -> JOptionPane.ERROR_MESSAGE;
+            default -> JOptionPane.PLAIN_MESSAGE;
+        });
     }
 
     @Override
@@ -132,7 +136,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
 
         // Set Task Bar
         setIconImages(IconCache.getInstance().getImages(icons.getRight()));
-        setTaskBarIcon(IconCache.getInstance().getImage(icons.getRight(), getTraySize(), false));
+        setTaskBarIcon(IconCache.getInstance().getImage(icons.getRight(), new Dimension(TASK_BAR.getMaxSize(), TASK_BAR.getMaxSize()), false));
         
         pack();
     }
@@ -168,11 +172,10 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
         }
     }
 
-    /**
-     * We don't know the actual size of the task bar icon and the OS will scale it down, so return the max size we offer
-     */
+
     @Override
-    public Dimension getTraySize() {
-        return new Dimension(TASK_BAR.getMaxSize(), TASK_BAR.getMaxSize());
+    public void dispose() {
+        setVisible(false);
+        super.dispose();
     }
 }

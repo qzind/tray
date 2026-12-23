@@ -23,16 +23,6 @@ public class LinuxTrayIcon implements Trayable {
     public void setIcon(IconCache.Icon icon) {
         throw new UnsupportedOperationException();
     }
-    
-    @Override
-    public void setVisible(boolean visible) {
-        throw new UnsupportedOperationException();
-    }
-    
-    @Override
-    public Dimension getTraySize() {
-        throw new UnsupportedOperationException();
-    }
 
     @Override
     public void setToolTip(String tooltip) {
@@ -43,13 +33,12 @@ public class LinuxTrayIcon implements Trayable {
     public void displayMessage(String caption, String text, TrayIcon.MessageType messageType) {
         throw new UnsupportedOperationException();
     }
-
-    static void message(String caption, String text, TrayIcon.MessageType messageType) {
-        throw new UnsupportedOperationException();
-    }
-
+    
     @Override
     public boolean attach() {
         return false;
     }
+
+    @Override
+    public void dispose() {}
 }

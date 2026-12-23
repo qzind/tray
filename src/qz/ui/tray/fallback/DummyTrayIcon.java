@@ -20,14 +20,6 @@ public class DummyTrayIcon implements Trayable {
 
     @Override
     public void setIcon(IconCache.Icon icon) {}
-    
-    @Override
-    public void setVisible(boolean visible) {}
-    
-    @Override
-    public Dimension getTraySize() {
-        return new Dimension(16, 16);
-    }
 
     @Override
     public void setToolTip(String tooltip) {}
@@ -50,4 +42,7 @@ public class DummyTrayIcon implements Trayable {
     public boolean attach() {
         return true;
     }
+
+    @Override
+    public void dispose() {}
 }

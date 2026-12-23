@@ -7,7 +7,7 @@
  *
  */
 
-package qz.ui.tray;
+package qz.ui.tray.windows;
 
 import qz.ui.component.IconCache;
 import qz.utils.SystemUtilities;
@@ -26,10 +26,7 @@ import java.util.Arrays;
  * A TrayIcon-less JPopupMenu container inspired by SwingLabs/JDesktop's <code>JXTrayIcon</code>
  * with special handling for various OSs
  */
-public class TrayMenu {
-    public interface WantsMenu {
-        // implement this interface on a component and we'll listen on it for menu events
-    }
+public class JPopupMenuTrayIcon extends TrayIcon {
     private static final Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     private final JFrame frame;
     private final double scaleFactor;
@@ -37,7 +34,8 @@ public class TrayMenu {
     private int x = 0;
     private int y = 0;
 
-    public TrayMenu() {
+    public JPopupMenuTrayIcon(Image image) {
+        super(image);
         this.scaleFactor = SystemUtilities.isWindows() ? WindowsUtilities.getScaleFactor() : 1.0;
         this.frame = new JFrame();
         this.frame.setAlwaysOnTop(true);
@@ -113,7 +111,7 @@ public class TrayMenu {
      */
     private Point isMenuEvent(AWTEvent e) {
         if (e instanceof WindowEvent we) {
-            if (we.getSource() instanceof WantsMenu && we.getID() == WindowEvent.WINDOW_GAINED_FOCUS) {
+            if (we.getID() == WindowEvent.WINDOW_GAINED_FOCUS) {
                 if(startupCheck) {
                     startupCheck = false;
                     return null;
@@ -139,36 +137,5 @@ public class TrayMenu {
             }
         }
         return null;
-    }
-
-    static void main() {
-        SystemUtilities.setSystemLookAndFeel();
-        SwingUtilities.invokeLater(
-                () -> {
-                    TrayIcon trayIcon = new TrayIcon(IconCache.getInstance().getImage(IconCache.Icon.TRAY_LOADING_COLOR));
-                    TrayMenu tray = new TrayMenu();
-                    tray.setJPopupMenu(createJPopupMenu());
-                    try {
-                        SystemTray.getSystemTray().add(trayIcon);
-                    } catch (AWTException e) {
-                        System.err.println("Unable to create WindowsTrayIcon: " + e.getMessage());
-                    }
-                }
-        );
-    }
-
-    static JPopupMenu createJPopupMenu() {
-        final JPopupMenu m = new JPopupMenu();
-        m.add(new JMenuItem("Item 1"));
-        m.add(new JMenuItem("Item 2"));
-        JMenu submenu = new JMenu("Submenu");
-        submenu.add(new JMenuItem("item 1"));
-        submenu.add(new JMenuItem("item 2"));
-        submenu.add(new JMenuItem("item 3"));
-        m.add(submenu);
-        JMenuItem exitItem = new JMenuItem("Exit");
-        exitItem.addActionListener(e -> System.exit(0));
-        m.add(exitItem);
-        return m;
     }
 }

@@ -432,6 +432,9 @@ public class TrayManager {
         public void actionPerformed(ActionEvent e) {
             boolean showAllNotifications = getPref(TRAY_NOTIFICATIONS);
             if (!showAllNotifications || confirmDialog.prompt("Exit " + name + "?")) {
+                if(tray != null) {
+                    tray.dispose();
+                }
                 exit(0);
             } else {
                 if(e instanceof MacUtilities.QuitActionEvent event) {

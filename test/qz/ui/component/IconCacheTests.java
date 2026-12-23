@@ -167,12 +167,12 @@ public class IconCacheTests {
     }
 
     @Test(dataProvider = "iconTheme", priority = 6)
-    public void testIncorrectSize(Icon icon, Theme theme) {
+    public void testCustomSize(Icon icon, Theme theme) {
         Cache svg = svgCache.getCache(icon, theme, 77);
         Cache png = mixedCache.getCache(icon, theme, 77);
         
-        Assert.assertNotNull(svg.getBufferedImage());
-        Assert.assertNotNull(png.getBufferedImage());
+        Assert.assertEquals(svg.getBufferedImage().getWidth(), 77);
+        Assert.assertEquals(png.getBufferedImage().getWidth(), 77);
     }
 
     /**

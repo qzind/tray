@@ -8,8 +8,10 @@
 
 package qz.ui.tray.mac;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import qz.ui.component.IconCache;
-import qz.ui.tray.AbstractSwingTrayIcon;
+import qz.ui.tray.Trayable;
 
 import javax.swing.*;
 import java.awt.*;
@@ -19,7 +21,13 @@ import java.awt.*;
  *
  * @author Tres Finocchiaro
  */
-public class MacTrayIcon extends AbstractSwingTrayIcon {
+public class MacTrayIcon extends TrayIcon implements Trayable {
+    private final Logger log = LogManager.getLogger(MacTrayIcon.class);
+    
+    public MacTrayIcon() {
+        super(new ImageIcon(new byte[1]).getImage());
+    }
+
     @Override
     public void setJPopupMenu(JPopupMenu source) {
         setPopupMenu(AwtMenuItemWrapper.wrapAll(source));
@@ -29,11 +37,25 @@ public class MacTrayIcon extends AbstractSwingTrayIcon {
     public void setIcon(IconCache.Icon icon) {
         setImage(IconCache.getInstance().getImage(icon, getSize(), false));
     }
-
-
+    
+    @Override
+    public boolean attach() {
+        // Add this icon
+        if (!SystemTray.isSupported()) {
+            return false;
+        }
+       
+        try {
+            SystemTray.getSystemTray().add(this);
+            return true; // TODO: add FFM/JNA check for NSStatusItem.isVisible
+        } catch(AWTException e) {
+            log.warn("Unable to attach {} to System Tray", this.getClass().getSimpleName());
+        }
+        return false;
+    }
 
     @Override
-    public Dimension getTraySize() {
-        return getSize();
+    public void dispose() {
+        SystemTray.getSystemTray().remove(this);
     }
 }

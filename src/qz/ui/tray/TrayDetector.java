@@ -27,7 +27,7 @@ import static qz.utils.ArgValue.TRAY_SYSTEMTRAY_TYPE;
 public class TrayDetector {
     private static final Logger log = LogManager.getLogger(TrayDetector.class);
     
-    enum TrayType implements Sluggable {
+    public enum TrayType implements Sluggable {
         MAC(MacTrayIcon::new),
         WINDOWS(WindowsTrayIcon::new),
         LINUX(LinuxTrayIcon::new),

@@ -1,5 +1,7 @@
 package qz.ui.component.iconcache;
 
+import qz.utils.SystemUtilities;
+
 import java.util.Arrays;
 
 public enum Type {
@@ -9,34 +11,35 @@ public enum Type {
     LOGO(260),
     MENU(16);
 
-    final int[] sizes;
-    final int maxSize;
+    final int[] heights;
+    final int maxHeight;
 
-    Type(int ... sizes) {
-        this.sizes = sizes;
-        this.maxSize = Arrays.stream(sizes).max().orElse(-1);
+    Type(int ... heights) {
+        this.heights = heights;
+        this.maxHeight = Arrays.stream(heights).max().orElse(-1);
     }
     
-    public int getMaxSize() { return maxSize; }
+    public int getMaxHeight() { return maxHeight; }
 
-    /**
-     * Calculate the closest size to what was requested, preferring larger sizes
-     */
-    public int getClosestSize(int desired) {
-        if (sizes.length == 1) {
-            return sizes[0];
+    public int[] getHeights() {
+        return heights;
+    }
+    
+    public float getPadding() {
+        // Handle OS quirks, such as undocumented 25% padding for macOS system tray
+        if(SystemUtilities.isMac() && this == SYSTEM_TRAY) {
+            return 0.25f;
         }
-
-        int idx = Arrays.binarySearch(sizes, desired);
-        if (idx >= 0) {
-            return (idx + 1 < sizes.length) ? sizes[idx + 1] : sizes[idx - 1];
-        }
-
-        int insertionPoint = -idx - 1;
-        return (insertionPoint < sizes.length) ? sizes[insertionPoint] : sizes[insertionPoint - 1];
+        return 0;
     }
 
-    public int[] getSizes() {
-        return sizes;
+    /**
+     * Whether to preserve proportions of the underlying image.
+     */
+    public boolean widthMatchesHeight() {
+        return switch(this) {
+            case SYSTEM_TRAY, TASK_BAR -> true;
+            default -> false;
+        };
     }
 }

@@ -136,7 +136,7 @@ public class TaskBarTrayIcon extends BasicDialog implements Themeable, Trayable 
 
         // Set Task Bar
         setIconImages(IconCache.getInstance().getImages(icons.getRight()));
-        setTaskBarIcon(IconCache.getInstance().getImage(icons.getRight(), new Dimension(TASK_BAR.getMaxSize(), TASK_BAR.getMaxSize()), false));
+        setTaskBarIcon(IconCache.getInstance().getImage(icons.getRight(), new Dimension(TASK_BAR.getMaxHeight(), TASK_BAR.getMaxHeight()), false));
         
         pack();
     }

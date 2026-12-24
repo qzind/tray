@@ -11,12 +11,11 @@ import qz.ui.component.IconCache.Icon;
 import qz.ui.component.iconcache.Cache;
 import qz.ui.component.iconcache.Format;
 import qz.ui.component.iconcache.Theme;
-import qz.ui.component.iconcache.Type;
 import qz.utils.FileUtilities;
-import qz.utils.SystemUtilities;
 
 import javax.swing.*;
-
+import javax.swing.border.BevelBorder;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -30,17 +29,19 @@ public class IconCacheTests {
 
     private IconCache svgCache;
     private IconCache mixedCache;
+    private IconCache mixedAsymCache;
 
     @BeforeClass
     public void setUp() {
         svgCache = new IconCache();
         mixedCache = new IconCache(Paths.get("resources_mixed"));
+        mixedAsymCache = new IconCache(Paths.get("resources_mixed_asymmetric"));
     }
 
     @DataProvider
     public Object[][] iconSizeTheme() {
         return Arrays.stream(Icon.values())
-                .flatMap(icon -> Arrays.stream(icon.getType().getSizes())
+                .flatMap(icon -> Arrays.stream(icon.getType().getHeights())
                         .boxed() // Converts int to Integer if getSizes() returns int[]
                         .flatMap(size -> {
                             return Arrays.stream(Theme.values())
@@ -51,19 +52,20 @@ public class IconCacheTests {
 
     @Test(dataProvider = "iconSizeTheme", priority = 1)
     public void testSvgAssetSizes(Icon icon, int size, Theme theme) {
-        ImageIcon imageIcon = mixedCache.getIcon(icon, theme, size);
-        int expectedSize = accountForPadding(icon, size);
+        Cache cache = mixedCache.getCache(icon, theme, size);
+        ImageIcon imageIcon = cache.getImageIcon();
+        
         log.info("Checking SVG IconCache entry for {}: Expected: '{}', Actual: '{}x{}'",
                  icon,
-                 expectedSize, imageIcon.getIconWidth(), imageIcon.getIconHeight());
+                 cache.getPaddedHeight(), imageIcon.getIconWidth(), imageIcon.getIconHeight());
 
-        Assert.assertEquals(imageIcon.getIconHeight(), expectedSize);
+        Assert.assertEquals(imageIcon.getIconHeight(), cache.getPaddedHeight());
     }
 
     @DataProvider
     public Object[][] iconSize() {
         return Arrays.stream(Icon.values())
-                .flatMap(icon -> Arrays.stream(icon.getType().getSizes())
+                .flatMap(icon -> Arrays.stream(icon.getType().getHeights())
                         .mapToObj(size -> new Object[]{icon, size}))
                 .toArray(Object[][]::new);
     }
@@ -140,13 +142,14 @@ public class IconCacheTests {
 
     @Test(dataProvider = "iconSizeTheme", priority = 5)
     public void testMixedAssetSizes(Icon icon, int size, Theme theme) {
-        ImageIcon imageIcon = mixedCache.getIcon(icon, theme, size);
-        int expectedSize = accountForPadding(icon, size);
+        Cache cache = mixedCache.getCache(icon, theme, size);
+        ImageIcon imageIcon = cache.getImageIcon();
+        
         log.info("Checking mixed IconCache entry for {}: Expected: '{}', Actual: '{}x{}'",
                  icon,
-                 expectedSize, imageIcon.getIconWidth(), imageIcon.getIconHeight());
+                 cache.getPaddedHeight(), imageIcon.getIconWidth(), imageIcon.getIconHeight());
 
-        Assert.assertEquals(imageIcon.getIconHeight(), expectedSize);
+        Assert.assertEquals(imageIcon.getIconHeight(), cache.getPaddedHeight());
     }
 
     @Test(dataProvider = "iconTheme", priority = 6)
@@ -170,19 +173,27 @@ public class IconCacheTests {
     public void testCustomSize(Icon icon, Theme theme) {
         Cache svg = svgCache.getCache(icon, theme, 77);
         Cache png = mixedCache.getCache(icon, theme, 77);
-        
-        Assert.assertEquals(svg.getBufferedImage().getWidth(), 77);
-        Assert.assertEquals(png.getBufferedImage().getWidth(), 77);
-    }
 
-    /**
-     * macOS tray icons require 25% padding
-     */
-    private static int accountForPadding(Icon icon, int size) {
-        if(icon.getType() == Type.SYSTEM_TRAY && SystemUtilities.isMac()) {
-            return size + (size / 4); // handle 25% padding
+        // Show icons to screen for debugging purposes
+        // debugCache(svg, png);
+        
+        Assert.assertEquals(svg.getBufferedImage().getHeight(), svg.getPaddedHeight());
+        Assert.assertEquals(png.getBufferedImage().getHeight(), png.getPaddedHeight());
+    }
+    
+    @Test(dataProvider = "iconSizeTheme", priority = 6)
+    public void testAsymmetricSizes(Icon icon, int size, Theme theme) {
+        // TODO: Add asymmetric PNG tests too
+        Cache c = mixedAsymCache.getCache(icon, theme, size);
+
+        // Show icon to screen for debugging purposes
+        // debugCache(c);
+        
+        if(icon.getType().widthMatchesHeight()) {
+            Assert.assertEquals(c.getBufferedImage().getHeight(), c.getBufferedImage().getWidth());
+        } else {
+            Assert.assertEquals(c.getBufferedImage().getHeight(), c.getPaddedHeight());
         }
-        return size;
     }
 
     public static boolean compareImages(BufferedImage image1, BufferedImage image2) {
@@ -204,5 +215,44 @@ public class IconCacheTests {
         }
 
         return true;
+    }
+
+    /**
+     * Displays the icon to the screen with debugging information
+     */
+    @SuppressWarnings({"ExtractMethodRecommender", "unused"})
+    static void debugCache(Cache ... caches) {
+        JPanel panel = new JPanel();
+        for(Cache c : caches) {
+            ImageIcon i = c.getImageIcon();
+            JPanel top = new JPanel();
+            top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+
+            JLabel iconLabel = new JLabel(i);
+            iconLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            iconLabel.setBackground(Color.GREEN);
+            iconLabel.setOpaque(true);
+            iconLabel.setBorder(BorderFactory.createLineBorder(Color.RED));
+
+            JLabel textLabel = new JLabel();
+            textLabel.setBorder(new BevelBorder(BevelBorder.LOWERED));
+            textLabel.setFont(textLabel.getFont().deriveFont(12.0f));
+            textLabel.setText(String.format("""
+                <html>
+                <strong>Registered</strong>: %s<br>
+                <strong>Padded</strong>: %s<br>
+                <strong>Actual</strong>: %sx%s<br>
+                </html>
+                """,
+                                            c.getHeight(), c.getPaddedHeight(), i.getIconWidth(), i.getIconHeight()));
+            textLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+            top.add(iconLabel);
+            top.add(Box.createVerticalStrut(4));
+            top.add(textLabel);
+            panel.add(top);
+        }
+        
+        JOptionPane.showMessageDialog(null, panel, caches[0].getKey(), JOptionPane.PLAIN_MESSAGE);
     }
 }

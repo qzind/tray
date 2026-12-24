@@ -9,7 +9,6 @@ import qz.ui.ThemeUtilities;
 import qz.ui.component.IconCache;
 
 import javax.imageio.ImageIO;
-import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -17,6 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.Buffer;
 
 public class ImageUtilities {
     private static final Logger log = LogManager.getLogger(ImageUtilities.class);
@@ -65,10 +65,21 @@ public class ImageUtilities {
      * @param path The file path of the image to load
      * @return The BufferedImage representing the data
      */
-    static BufferedImage imageFromResource(String path) {
+    static BufferedImage imageFromRasterResource(String path, Integer width, Integer height) {
         try(InputStream is = getResourceStream(path)) {
             if(is != null) {
-                return ImageIO.read(is);
+                BufferedImage image = ImageIO.read(is);
+                if(width != null && height != null) {
+                    if(image.getWidth() != width || image.getHeight() != height) {
+                        return ImageUtilities.scaledImage(image, width, height);
+                    }
+                }
+                if(width == null && height != null) {
+                    if(image.getHeight() != height) {
+                        return ImageUtilities.scaledImage(image, height);
+                    }
+                }
+                return image;
             }
         } catch(IOException e) {
             log.error("Cannot load {}", path, e);
@@ -76,12 +87,20 @@ public class ImageUtilities {
         return null;
     }
     
-    public static BufferedImage scaledImage(BufferedImage source, int size) {
-        BufferedImage scaled = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2d = scaled.createGraphics();
-        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g2d.drawImage(source, 0, 0, size, size, null);
-        g2d.dispose();
+    public static BufferedImage scaledImage(BufferedImage source, int height) {
+        int width = (int)(source.getWidth() * ((float)height / (float)source.getHeight()));
+        return scaledImage(source, width, height);
+    }
+    
+    public static BufferedImage scaledImage(BufferedImage source, int width, int height) {
+        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = scaled.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        
+        g.drawImage(source, 0, 0, width, height, null);
+        g.dispose();
         return scaled;
     }
 
@@ -93,21 +112,21 @@ public class ImageUtilities {
         return RELATIVE_CLASS.getResource(path);
     }
 
-    public static BufferedImage imageFromResource(String path, Integer size) {
+    public static BufferedImage imageFromResource(String path, Integer width, Integer height) {
         if(path.endsWith(".svg")) {
-            return imageFromSvgResource(path, size);
+            return imageFromSvgResource(path, width, height);
         }
-        return imageFromResource(path);
+        return imageFromRasterResource(path, width, height);
     }
 
     /**
      * Returns a buffered image from the specified <code>path</code> relative to ui directory
      *
      * @param path The file path of the SVG to load
-     * @param size The desired size to scale the SVG to, or the natural SVG size if <code>null</code>
+     * @param height The desired height to scale the SVG to, or the natural SVG size if <code>null</code>
      * @return The BufferedImage representing the data
      */
-    static BufferedImage imageFromSvgResource(String path, Integer size) {
+    static BufferedImage imageFromSvgResource(String path, Integer width, Integer height) {
         URL url = getResource(path);
         if(url == null) {
             return null;
@@ -120,9 +139,14 @@ public class ImageUtilities {
             double h = svgSize.getHeight();
 
             // scale proportionally
-            if(size != null) {
-                w = svgSize.getWidth() * (size / h);
-                h = size;
+            if(height != null) {
+                w = svgSize.getWidth() * (height / h);
+                h = height;
+            }
+            
+            // use specified width instead
+            if(width != null) {
+                w = width;
             }
 
             BufferedImage image = new BufferedImage((int)w, (int)h, BufferedImage.TYPE_INT_ARGB);

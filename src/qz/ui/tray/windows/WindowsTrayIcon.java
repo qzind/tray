@@ -40,7 +40,7 @@ public class WindowsTrayIcon extends JPopupMenuTrayIcon implements Trayable {
     public void setIcon(IconCache.Icon icon) {
         // Older windows versions look bad with monochrome icons, check first
         Saturation saturation = ThemeUtilities.getTraySaturation();
-        setImage(IconCache.getInstance().getImage(icon.getEqivelent(saturation), size, SystemUtilities.isDarkTaskbar()));
+        setImage(IconCache.getInstance().getImage(icon.getEquivalent(saturation), size, SystemUtilities.isDarkTaskbar()));
     }
 
     /**

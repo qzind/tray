@@ -14,7 +14,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.common.Sluggable;
 import qz.ui.component.iconcache.*;
-import qz.utils.SystemUtilities;
 
 import javax.swing.*;
 import java.awt.*;
@@ -102,7 +101,8 @@ public class IconCache {
             return slug;
         }
 
-        public Icon getEqivelent(Saturation sat) {
+        @SuppressWarnings("SwitchStatementWithTooFewBranches")
+        public Icon getEquivalent(Saturation sat) {
             return switch(sat) {
                 case MASK -> switch(this) {
                     case TRAY_READY_COLOR -> TRAY_READY;
@@ -142,7 +142,7 @@ public class IconCache {
                 .addMissingLoadingIcons()
                 .addMissingThemeIcons()
                 .setMaskColor()
-                .padMacIcons();
+                .padIcons();
     }
 
     private IconCache setMaskColor() {
@@ -160,17 +160,17 @@ public class IconCache {
     HashMap<String, Cache> initMap() {
         HashMap<String, Cache> images = new LinkedHashMap<>();
         for(Icon i : Icon.values()) {
-            int[] sizes = i.getType().getSizes();
-            for(int index = 0; index < sizes.length; index++) {
-                int size = sizes[index];
+            int[] heights = i.getType().getHeights();
+            for(int index = 0; index < heights.length; index++) {
+                int height = heights[index];
                 for(Theme theme : Theme.values()) {
-                    Cache cache = new Cache(i, theme, size);
+                    Cache cache = new Cache(i, theme, height);
                     String key = cache.getKey();
-                    // Handle any newly added sizes (e.g. SYSTEM_TRAY > 48px) 
+                    // Handle any newly added heights (e.g. SYSTEM_TRAY > 48px) 
                     if (!cache.load(resourcesPath) && index > 0) {
-                        Cache prev = images.get(Cache.getKey(i, theme, sizes[index - 1]));
+                        Cache prev = images.get(Cache.getKey(i, theme, heights[index - 1]));
                         if (prev != null && !prev.missing()) {
-                            cache.setImages(prev, size);
+                            cache.setImages(prev, height);
                         }
                     }
                     images.put(key, cache);
@@ -202,30 +202,35 @@ public class IconCache {
         return this;
     }
 
+    /**
+     * Apply any os-specific padding.
+     */
     @SuppressWarnings("UnusedReturnValue")
-    IconCache padMacIcons() {
-        if(SystemUtilities.isMac()) {
-            // Handle undocumented 25% padding for macOS system tray
-            cacheMap.entrySet().stream()
-                    .filter(e -> e.getValue().getIcon().getType() == SYSTEM_TRAY)
-                    .forEach(e -> e.getValue().padImage(0.25f));
-        }
+    IconCache padIcons() {
+        cacheMap.forEach((_, value) -> value.padImage());
         return this;
     }
 
     /**
-     * Return an upscaled copy if the cache entry at the given size is missing
+     * Return an upscaled copy if the cache entry at the given height is missing
      */
+    @SuppressWarnings("StatementWithEmptyBody")
     public synchronized Cache addCacheMiss(Icon icon, Theme theme, int desired) {
-        int closest = icon.getType().getClosestSize(desired);
-        Cache good = getCache(icon, theme, closest);
+        Cache good = getCache(icon, theme, icon.getType().getMaxHeight());
         Cache missing = new Cache(icon, theme, desired);
-        missing.setImages(good, desired); // clone scaled
+        if(good.getFormat() == Format.SVG && missing.load(resourcesPath)) {
+            // loads from SVG for best quality
+        } else {
+            // clone raster at scale
+            // use padded height since desired value wouldn't know this and the padding was already added to the source image
+            missing.setImages(good, missing.getPaddedHeight()); 
+        }
         cacheMap.put(missing.getKey(), missing);
         
         this.
                 addMissingLoadingIcons().
                 addMissingThemeIcons().
+                padIcons().
                 setMaskColor();
         
         return missing;
@@ -250,8 +255,8 @@ public class IconCache {
         return getIcon(i, Theme.LIGHT, (int)size.getHeight());
     }
 
-    ImageIcon getIcon(Icon i, Theme theme, int size) {
-        return getCache(i, theme, size).getImageIcon();
+    ImageIcon getIcon(Icon i, Theme theme, int height) {
+        return getCache(i, theme, height).getImageIcon();
     }
 
     /**
@@ -270,20 +275,20 @@ public class IconCache {
     }
     
     public BufferedImage getMaxImage(Icon i) {
-        return getCache(i, Theme.LIGHT, i.getType().getMaxSize()).getBufferedImage();
+        return getCache(i, Theme.LIGHT, i.getType().getMaxHeight()).getBufferedImage();
     }
 
     public BufferedImage getImage(Icon i, Dimension size, boolean isDark) {
         return getCache(i, Theme.parse(isDark), (int)size.getHeight()).getBufferedImage();
     }
 
-    BufferedImage getImage(Icon i, Theme theme, int size) {
-        return getCache(i, theme, size).getBufferedImage();
+    BufferedImage getImage(Icon i, Theme theme, int height) {
+        return getCache(i, theme, height).getBufferedImage();
     }
 
     List<BufferedImage> getImages(Icon i, Theme theme) {
-        return Arrays.stream(i.getType().getSizes())
-                .mapToObj(size -> getCache(i, theme, size).getBufferedImage())
+        return Arrays.stream(i.getType().getHeights())
+                .mapToObj(height -> getCache(i, theme, height).getBufferedImage())
                 .collect(Collectors.toList());
     }
 
@@ -296,14 +301,14 @@ public class IconCache {
     }
 
     public Path extract(Icon i, Theme theme) throws IOException {
-        return getCache(i, theme, i.getType().getSizes()[0]).extract();
+        return getCache(i, theme, i.getType().getHeights()[0]).extract();
     }
 
-    public Cache getCache(Icon i, Theme theme, int size) {
-        Cache entry = cacheMap.get(Cache.getKey(i, theme, size));
+    public Cache getCache(Icon i, Theme theme, int height) {
+        Cache entry = cacheMap.get(Cache.getKey(i, theme, height));
         synchronized(cacheMap) {
             if(entry == null) {
-                entry = addCacheMiss(i, theme, size);
+                entry = addCacheMiss(i, theme, height);
                 log.warn("Icon definition missing for '{}', we'll created a scaled copy instead", entry.getKey());
             }
         }
@@ -311,7 +316,7 @@ public class IconCache {
     }
 
     public Cache getCache(Icon i, Theme theme) {
-        return getCache(i, theme, i.getType().getSizes()[0]);
+        return getCache(i, theme, i.getType().getHeights()[0]);
     }
 
     public synchronized static IconCache getInstance() {

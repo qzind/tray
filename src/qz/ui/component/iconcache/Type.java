@@ -34,7 +34,7 @@ public enum Type {
     }
 
     /**
-     * Whether to preserve proportions of the underlying image.
+     * Whether to ignore proportions of the underlying image.
      */
     public boolean widthMatchesHeight() {
         return switch(this) {

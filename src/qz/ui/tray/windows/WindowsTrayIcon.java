@@ -27,20 +27,17 @@ public class WindowsTrayIcon extends JPopupMenuTrayIcon implements Trayable {
     
     private static final String TRAY_REG_CHEVRON_KEY = "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\TrayNotify";
     private static final String TRAY_REG_POLICY_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";
-    
-    private final Dimension size;
 
     public WindowsTrayIcon() {
         super(new ImageIcon(new byte[0]).getImage());
         setImageAutoSize(true); // undocumented high dpi behavior
-        size = calculateSize();
     }
 
     @Override
     public void setIcon(IconCache.Icon icon) {
         // Older windows versions look bad with monochrome icons, check first
         Saturation saturation = ThemeUtilities.getTraySaturation();
-        setImage(IconCache.getInstance().getImage(icon.getEquivalent(saturation), size, SystemUtilities.isDarkTaskbar()));
+        setImage(IconCache.getInstance().getImage(icon.getEquivalent(saturation), calculateSize(), SystemUtilities.isDarkTaskbar()));
     }
 
     /**

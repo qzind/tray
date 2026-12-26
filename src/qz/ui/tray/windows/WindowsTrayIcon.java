@@ -15,7 +15,7 @@ import qz.utils.WindowsUtilities;
 import javax.swing.*;
 import java.awt.*;
 
-import static com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER;
+import static com.sun.jna.platform.win32.WinReg.*;
 
 /**
  * Displays a JPopupMenu upon click of the Windows System Tray area as enhanced menu to what AWT provides.

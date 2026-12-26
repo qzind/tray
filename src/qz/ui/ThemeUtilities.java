@@ -88,6 +88,7 @@ public class ThemeUtilities {
 
     private static void refreshAll(Component ... components) {
         for(Component c : components) {
+            SwingUtilities.updateComponentTreeUI(c);
             if (c instanceof Themeable) {
                 ((Themeable)c).refresh();
             }

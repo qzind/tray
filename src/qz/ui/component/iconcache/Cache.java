@@ -54,7 +54,7 @@ public class Cache {
                     baseLoc = baseLoc.replace('\\', '/');
                 }
                 
-                Integer width = icon.getType().widthMatchesHeight() ? height : null;
+                Integer width = icon.getType().isSymmetrical() ? height : null;
                 BufferedImage bufferedImage = ImageUtilities.imageFromResource(baseLoc, width, height);
 
                 if (bufferedImage != null) {

@@ -189,7 +189,7 @@ public class IconCacheTests {
         // Show icon to screen for debugging purposes
         // debugCache(c);
         
-        if(icon.getType().widthMatchesHeight()) {
+        if(icon.getType().isSymmetrical()) {
             Assert.assertEquals(c.getBufferedImage().getHeight(), c.getBufferedImage().getWidth());
         } else {
             Assert.assertEquals(c.getBufferedImage().getHeight(), c.getPaddedHeight());

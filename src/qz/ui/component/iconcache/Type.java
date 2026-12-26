@@ -34,9 +34,9 @@ public enum Type {
     }
 
     /**
-     * Whether to ignore proportions of the underlying image.
+     * Symmetrical icons types are always returned with a width that matches the height
      */
-    public boolean widthMatchesHeight() {
+    public boolean isSymmetrical() {
         return switch(this) {
             case SYSTEM_TRAY, TASK_BAR -> true;
             default -> false;

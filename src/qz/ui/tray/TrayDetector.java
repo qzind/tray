@@ -17,7 +17,7 @@ import java.awt.*;
 import java.util.function.Supplier;
 
 import static qz.App.getUserPrefs;
-import static qz.utils.ArgValue.TRAY_SYSTEMTRAY_TYPE;
+import static qz.utils.ArgValue.*;
 
 /**
  * Utility class for detecting and loading the best System Tray

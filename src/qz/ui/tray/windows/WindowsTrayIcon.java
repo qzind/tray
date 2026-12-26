@@ -44,11 +44,13 @@ public class WindowsTrayIcon extends JPopupMenuTrayIcon implements Trayable {
      * Windows misreports the tray size on high dpi displays
      */
     public Dimension calculateSize() {
-        double scaleFactor = WindowsUtilities.getScaleFactor();
-        if(scaleFactor > 1.0) {
-            int w = super.getSize().width;
-            int h = super.getSize().height;
-            return new Dimension((int)(w * scaleFactor), (int)(h * scaleFactor));
+        if(SystemUtilities.isWindows()) {
+            double scaleFactor = WindowsUtilities.getScaleFactor();
+            if (scaleFactor > 1.0) {
+                int w = super.getSize().width;
+                int h = super.getSize().height;
+                return new Dimension((int)(w * scaleFactor), (int)(h * scaleFactor));
+            }
         }
         return super.getSize();
     }

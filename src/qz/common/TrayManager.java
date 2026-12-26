@@ -182,6 +182,9 @@ public class TrayManager {
                     ((JPopupMenu)c).pack();
                 }
             }
+            if(tray instanceof Themeable tray) {
+                tray.refresh();
+            }
         });
     }
 
@@ -198,9 +201,6 @@ public class TrayManager {
      * Builds the swing pop-up menu with the specified items
      */
     private void addMenuItems() {
-        if(tray instanceof Component) {
-            componentList.add((Component)tray);
-        }
         JPopupMenu popup = new JPopupMenu();
         componentList.add(popup);
 

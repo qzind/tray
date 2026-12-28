@@ -111,7 +111,7 @@ public class JPopupMenuTrayIcon extends TrayIcon {
      */
     private Point isMenuEvent(AWTEvent e) {
         if (e instanceof WindowEvent we) {
-            if (we.getID() == WindowEvent.WINDOW_GAINED_FOCUS) {
+            if (we.getSource() == frame && we.getID() == WindowEvent.WINDOW_GAINED_FOCUS) {
                 if(startupCheck) {
                     startupCheck = false;
                     return null;

@@ -193,6 +193,7 @@ public class IconCacheTests {
             Assert.assertEquals(c.getBufferedImage().getHeight(), c.getBufferedImage().getWidth());
         } else {
             Assert.assertEquals(c.getBufferedImage().getHeight(), c.getPaddedHeight());
+            Assert.assertNotEquals(c.getBufferedImage().getHeight(), c.getBufferedImage().getWidth());
         }
     }
 

@@ -41,10 +41,6 @@ public class MacTrayIcon extends TrayIcon implements Trayable {
     @Override
     public boolean attach() {
         // Add this icon
-        if (!SystemTray.isSupported()) {
-            return false;
-        }
-       
         try {
             SystemTray.getSystemTray().add(this);
             return true; // TODO: add FFM/JNA check for NSStatusItem.isVisible

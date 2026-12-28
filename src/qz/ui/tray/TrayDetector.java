@@ -14,6 +14,7 @@ import qz.utils.SystemUtilities;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import static qz.App.getUserPrefs;
@@ -28,8 +29,8 @@ public class TrayDetector {
     private static final Logger log = LogManager.getLogger(TrayDetector.class);
     
     public enum TrayType implements Sluggable {
-        MAC(MacTrayIcon::new),
-        WINDOWS(WindowsTrayIcon::new),
+        MAC(MacTrayIcon::new, SystemTray::isSupported),
+        WINDOWS(WindowsTrayIcon::new, SystemTray::isSupported),
         LINUX(LinuxTrayIcon::new),
         TASKBAR(TaskBarTrayIcon::new),
         NONE(DummyTrayIcon::new),
@@ -37,13 +38,22 @@ public class TrayDetector {
         AUTO(); // empty supplier must come last
 
         private final Supplier<Trayable> supplier;
+        private final BooleanSupplier supported;
         
         TrayType() {
-            this.supplier = fromOs().supplier;
+            TrayType auto = fromOs();
+            this.supplier = auto.supplier;
+            this.supported = auto.supported;
         }
         
         TrayType(Supplier<Trayable> supplier) {
             this.supplier = supplier;
+            this.supported = () -> true;
+        }
+
+        TrayType(Supplier<Trayable> supplier, BooleanSupplier supported) {
+            this.supplier = supplier;
+            this.supported = supported;
         }
         
         public static TrayType parse(String s) {
@@ -72,6 +82,11 @@ public class TrayDetector {
         }
         
         public Trayable getTray() {
+            if(!supported.getAsBoolean()) {
+                TrayType fallback = TASKBAR;
+                log.warn("System reports the System Tray is not supported; Falling back to '{}'", fallback.slug());
+                return fallback.getTray();
+            }
             return supplier.get();
         }
     }

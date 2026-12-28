@@ -60,10 +60,6 @@ public class WindowsTrayIcon extends JPopupMenuTrayIcon implements Trayable {
      */
     @Override
     public boolean attach() {
-        if (!SystemTray.isSupported()) {
-            return false;
-        }
-
         // Unit tests may run on other platforms
         if (SystemUtilities.isWindows()) {
             // Windows 11 22H2+: Check chevron is visible

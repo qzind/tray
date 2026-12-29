@@ -22,7 +22,8 @@ import qz.printer.PrintServiceMatcher;
 import qz.printer.action.html.WebApp;
 import qz.ui.*;
 import qz.ui.component.IconCache;
-import qz.ui.tray.TrayType;
+import qz.ui.tray.TrayDetector;
+import qz.ui.tray.Trayable;
 import qz.utils.*;
 import qz.ws.PrintSocketServer;
 import qz.ws.SingleInstanceChecker;
@@ -31,7 +32,6 @@ import qz.ws.substitutions.Substitutions;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.desktop.QuitResponse;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
@@ -59,7 +59,7 @@ public class TrayManager {
     private final IconCache iconCache;
 
     // Custom swing pop-up menu
-    private TrayType tray;
+    private Trayable tray;
 
     private ConfirmDialog confirmDialog;
     private final GatewayDialog gatewayDialog;
@@ -110,35 +110,10 @@ public class TrayManager {
         SystemUtilities.setSystemLookAndFeel();
         iconCache = IconCache.getInstance();
 
-        if (SystemUtilities.isSystemTraySupported()) { // UI mode with tray
-            switch(SystemUtilities.getOs()) {
-                case WINDOWS:
-                    tray = TrayType.JX.init(iconCache);
-                    // Undocumented HiDPI behavior
-                    tray.setImageAutoSize(true);
-                    break;
-                case MAC:
-                    tray = TrayType.CLASSIC.init(iconCache);
-                    break;
-                default:
-                    tray = TrayType.MODERN.init(iconCache);
-            }
-
+        if(!isHeadless()) {
+            tray = new TrayDetector().activate();
             tray.setIcon(TRAY_LOADING);
             tray.setToolTip(name);
-
-            try {
-                SystemTray.getSystemTray().add(tray.tray());
-            }
-            catch(AWTException awt) {
-                log.error("Could not attach tray, forcing headless mode", awt);
-                setHeadless(true);
-            }
-        } else if (!isHeadless()) { // UI mode without tray
-            tray = TrayType.TASKBAR.init(exitListener, iconCache);
-            tray.setIcon(TRAY_LOADING);
-            tray.setToolTip(name);
-            tray.showTaskbar();
         }
 
         // TODO: Remove when fixed upstream.  See issue #393
@@ -206,6 +181,9 @@ public class TrayManager {
                 } else if (c instanceof JPopupMenu) {
                     ((JPopupMenu)c).pack();
                 }
+            }
+            if(tray instanceof Themeable tray) {
+                tray.refresh();
             }
         });
     }
@@ -454,6 +432,9 @@ public class TrayManager {
         public void actionPerformed(ActionEvent e) {
             boolean showAllNotifications = getPref(TRAY_NOTIFICATIONS);
             if (!showAllNotifications || confirmDialog.prompt("Exit " + name + "?")) {
+                if(tray != null) {
+                    tray.dispose();
+                }
                 exit(0);
             } else {
                 if(e instanceof MacUtilities.QuitActionEvent event) {

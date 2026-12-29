@@ -19,7 +19,7 @@ import static qz.utils.ImageUtilities.*;
 public class Cache {
     final IconCache.Icon icon;
     final Theme theme;
-    final int size;
+    final int height;
 
     String baseLoc;
     BufferedImage bufferedImage;
@@ -28,11 +28,13 @@ public class Cache {
     boolean reliableForExtraction;
     Path extractedSvg;
     Path extractedPng;
+    boolean padApplied = false;
 
-    public Cache(IconCache.Icon icon, Theme theme, int size) {
+    public Cache(IconCache.Icon icon, Theme theme, int height) {
         this.icon = icon;
         this.theme = theme;
-        this.size = size;
+        this.height = height;
+        this.format = Format.UNKNOWN;
         this.reliableForExtraction = false;
     }
 
@@ -51,8 +53,9 @@ public class Cache {
                     // Guard Windows forward slashes breaking resource loading
                     baseLoc = baseLoc.replace('\\', '/');
                 }
-
-                BufferedImage bufferedImage = ImageUtilities.imageFromResource(baseLoc, size);
+                
+                Integer width = icon.getType().isSymmetrical() ? height : null;
+                BufferedImage bufferedImage = ImageUtilities.imageFromResource(baseLoc, width, height);
 
                 if (bufferedImage != null) {
                     this.reliableForExtraction = !(format == Format.SVG && icon.isMaskIcon());
@@ -64,6 +67,14 @@ public class Cache {
             }
         }
         return false;
+    }
+    
+    public void setImages(Cache cache, int height) {
+        Objects.requireNonNull(cache);
+        this.baseLoc = cache.baseLoc;
+        this.format = Objects.requireNonNull(cache.format);
+        this.padApplied = cache.padApplied;
+        setImages(ImageUtilities.scaledImage(Objects.requireNonNull(cache.bufferedImage), height));
     }
 
     void setImages(BufferedImage bufferedImage) {
@@ -78,6 +89,7 @@ public class Cache {
         this.bufferedImage = Objects.requireNonNull(cache.bufferedImage);
         this.imageIcon = Objects.requireNonNull(cache.imageIcon);
         this.format = Objects.requireNonNull(cache.format);
+        this.padApplied = cache.padApplied;
     }
 
     /**
@@ -94,20 +106,39 @@ public class Cache {
         setImages(addTransparency(bufferedImage, amount));
     }
 
-    public void padImage(float amount) {
-        setImages(addPadding(bufferedImage, amount));
+    public void padImage() {
+        if(!padApplied) {
+            float padding = getIcon().getType().getPadding();
+            if(padding > 0) {
+                setImages(addPadding(bufferedImage, padding));
+            }
+            padApplied = true;
+        }
     }
 
     /**
      * Get the expected filename
      */
     public String getBaseName(String name, Format format) {
-        if (format == Format.SVG || size == icon.getType().getSizes()[0]) {
-            // size is not part of filenames
+        if (format == Format.SVG || height == icon.getType().getHeights()[0]) {
+            // height is not part of filenames
             return String.format(theme == Theme.DARK? "%s-dark.%s":"%s.%s", name, format.slug());
         }
-        // size is part of png filenames
-        return String.format(theme == Theme.DARK? "%s-dark-%s.%s":"%s-%s.%s", name, size, format.slug());
+        // height is part of png filenames
+        return String.format(theme == Theme.DARK? "%s-dark-%s.%s":"%s-%s.%s", name, height, format.slug());
+    }
+
+    /**
+     * The original height without any padding
+     */
+    public int getHeight() { return height; }
+
+    /**
+     * The height with padding applied
+     */
+    public int getPaddedHeight() {
+        float padding = icon.getType().getPadding();
+        return padding > 0 ? (int)(height + (height * padding)) :height;
     }
 
     public Theme getTheme() {
@@ -135,22 +166,22 @@ public class Cache {
     }
 
     public String getKey() {
-        return getKey(icon, theme, size);
+        return getKey(icon, theme, height);
     }
 
     public String themedKey(Theme theme) {
-        return getKey(icon, theme, size);
+        return getKey(icon, theme, height);
     }
 
     public String swapedKey(IconCache.Icon icon) {
-        return getKey(icon, theme, size);
+        return getKey(icon, theme, height);
     }
 
-    public static String getKey(IconCache.Icon icon, Theme theme, int size) {
-        if(size < 1) {
-            size = icon.getType().getSizes()[0];
+    public static String getKey(IconCache.Icon icon, Theme theme, int height) {
+        if(height < 1) {
+            height = icon.getType().getHeights()[0];
         }
-        return String.format("%s-%s-%s", icon.slug(), theme.slug(), size);
+        return String.format("%s-%s-%s", icon.slug(), theme.slug(), height);
     }
 
     public boolean isReliableForExtraction() {

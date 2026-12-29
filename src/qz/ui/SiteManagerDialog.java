@@ -507,8 +507,7 @@ public class SiteManagerDialog extends BasicDialog implements Runnable {
         allowList.getList().clearSelection();
         blockList.getList().clearSelection();
     }
-
-    int threadCounter = 0;
+    
     public void run() {
         File allowFile = FileUtilities.getFile(Constants.ALLOW_FILE, true);
         File allowFileShare = FileUtilities.getFile(Constants.ALLOW_FILE, false);

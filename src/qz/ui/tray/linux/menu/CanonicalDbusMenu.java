@@ -40,6 +40,26 @@ public interface CanonicalDbusMenu extends DBusInterface {
         }
     }
 
+
+    class LayoutUpdated extends DBusSignal {
+        private final UInt32 revision;
+        private final int parent;
+
+        public LayoutUpdated(String path, UInt32 revision, int parent) throws DBusException {
+            super(path, revision, parent);
+            this.revision = revision;
+            this.parent = parent;
+        }
+
+        public UInt32 getRevision() {
+            return revision;
+        }
+
+        public int getParent() {
+            return parent;
+        }
+    }
+
     @DBusBoundProperty(access = DBusProperty.Access.READ, name = "Version")
     UInt32 getVersion();
 

@@ -166,11 +166,11 @@ public class ThemeBuilder {
         ThemeBuilder builder = new ThemeBuilder();
 
         // First, create PNGs
-        for(int size : Type.SYSTEM_TRAY.getSizes()) {
-            Path png = IconCache.getInstance().extract(Format.PNG, IconCache.Icon.TRAY_READY_COLOR, size);
+        for(int height : Type.SYSTEM_TRAY.getHeights()) {
+            Path png = IconCache.getInstance().extract(Format.PNG, IconCache.Icon.TRAY_READY_COLOR, height);
             Path dest = root
                     .resolve(BASE_DIR)
-                    .resolve(String.format("%sx%s", size, size))
+                    .resolve(String.format("%sx%s", height, height))
                     .resolve("apps")
                     .resolve(String.format("%s.png", Constants.PROPS_FILE));
 

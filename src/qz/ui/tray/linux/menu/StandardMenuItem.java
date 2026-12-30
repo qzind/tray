@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
         this.label = label;
         this.action = action;
         this.enabled = enabled;
-        this.children = List.copyOf(children);
+        this.children = children == null ? List.of() : List.copyOf(children);
     }
 
      static StandardMenuItem item(int id, String label, Runnable action) {

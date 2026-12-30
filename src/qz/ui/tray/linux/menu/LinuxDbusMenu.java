@@ -1,13 +1,14 @@
 package qz.ui.tray.linux.menu;
 
-import com.github.zafarkhaja.semver.Version;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.freedesktop.dbus.exceptions.DBusException;
 import org.freedesktop.dbus.messages.DBusSignal;
 import org.freedesktop.dbus.types.UInt32;
 import org.freedesktop.dbus.types.Variant;
-import qz.common.Constants;
 
+import javax.swing.*;
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 public class LinuxDbusMenu implements CanonicalDbusMenu {
 
@@ -24,10 +26,6 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     private static final int ROOT_ID = 0;
     // DBusMenu protocol/interface version exposed through the Version property
     private static final UInt32 VERSION = new UInt32(3);
-    // Layout revision returned by GetLayout
-    // This menu is static, so revision
-    // 1 is enough until menu items or properties become dynamic
-    private static final UInt32 REVISION = new UInt32(1);
     private static final String STATUS = "normal";
     private static final String EVENT_CLICKED = "clicked";
 
@@ -35,46 +33,39 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     // The no-op allows menu construction before
     // a dbus connection exists
     private Consumer<DBusSignal> signalEmitter = signal -> {};
+    // Layout revision returned by GetLayout
+    private UInt32 layoutRevision = new UInt32(1L);
     private int nextItemId = 1;
 
-    public LinuxDbusMenu(LinuxDbusMenuActions actions) {
-        List<MenuNode> diagnosticChildren = new ArrayList<>(Arrays.asList(
-                item("Browse App folder...", actions::browseAppDirectory),
-                item("Browse User folder...", actions::browseUserDirectory),
-                item("Browse Shared folder...", actions::browseSharedDirectory),
-                separator(),
-                checkbox("Show all notifications", actions::areNotificationsEnabled,
-                        actions::setNotificationsEnabled)
-        ));
-        if(Constants.JAVA_VERSION.greaterThanOrEqualTo(Version.valueOf("11.0.0"))) {
-            diagnosticChildren.add(checkbox("Use Monocle for HTML", actions::isMonocleEnabled,
-                    actions::setMonocleEnabled));
+    public void setJPopupMenu(JPopupMenu popup) {
+        index(new RootMenuItem(ROOT_ID,
+                               Arrays.stream(popup.getComponents())
+                                       .map(this::wrap)
+                                       .collect(Collectors.toList())));
+        // Inform 
+        try {
+            signalEmitter.accept(new LayoutUpdated(OBJECT_PATH, nextLayoutRevision(), ROOT_ID));
+        } catch(DBusException e) {
+            log.warn("Could not emit 'LayoutUpdated' signal to D-Bus {}", OBJECT_PATH, e);
         }
-        diagnosticChildren.add(separator());
-        diagnosticChildren.add(item("View logs (live feed)...", actions::showLogs));
-        diagnosticChildren.add(item("Zip logs (to Desktop)", actions::zipLogs));
+    }
 
-        List<MenuNode> advancedChildren = new ArrayList<>();
-        if(Constants.ENABLE_DIAGNOSTICS) {
-            advancedChildren.add(submenu("Diagnostic", diagnosticChildren));
-            advancedChildren.add(separator());
-        }
-        advancedChildren.add(item("Site Manager...", actions::showSiteManager));
-        advancedChildren.add(item("Create Desktop shortcut", actions::createDesktopShortcut));
-        advancedChildren.add(separator());
-        advancedChildren.add(checkbox("Block anonymous requests", actions::areAnonymousRequestsBlocked,
-                actions::setAnonymousRequestsBlocked));
+    private MenuNode wrap(Component c) {
+        /* TODO: doClick() needs to be run on EDT */
+        return switch(c) {
+            /* TODO: checkbox click is not firing */
+            case JCheckBoxMenuItem b -> checkbox(b.getText(), b::getState, (_, _) -> b.doClick());
+            case JMenu m -> submenu(m.getText(),Arrays.stream(m.getMenuComponents())
+                    .map(this::wrap)
+                    .collect(Collectors.toList()));
+            case JMenuItem i -> item(i.getText(), i::doClick);
+            case JSeparator _ -> separator();
+            default -> throw new UnsupportedOperationException("Cannot convert '" + c.getClass().getSimpleName() + "' to D-Bus menu");
+        };
+    }
 
-        MenuNode root = new RootMenuItem(ROOT_ID, Arrays.asList(
-                submenu("Advanced", advancedChildren),
-                item("Reload", actions::reload),
-                item("About...", actions::showAbout),
-                checkbox("Automatically start", actions::isAutoStartEnabled,
-                        actions::setAutoStartEnabled, actions::canAutoStart),
-                separator(),
-                item("Exit", actions::exit)
-        ));
-        index(root);
+    public LinuxDbusMenu() {
+        index(new RootMenuItem(ROOT_ID, List.of(item("hello world!", null))));
     }
 
     @Override
@@ -98,7 +89,7 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
         // which keeps the DBusMenu signatures aligned with libdbusmenu:
         // https://hypfvieh.github.io/dbus-java/variant-handling.html
         LinuxDbusMenuLayoutItem layout = getItem(parentId, recursionDepth, propertyNames);
-        return new LinuxDbusMenuLayout(REVISION, layout);
+        return new LinuxDbusMenuLayout(layoutRevision, layout);
     }
 
     @Override
@@ -127,8 +118,7 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
         }
         if(node instanceof StandardMenuItem) {
             ((StandardMenuItem)node).activate();
-        } else if(node instanceof CheckboxMenuItem) {
-            CheckboxMenuItem checkbox = (CheckboxMenuItem)node;
+        } else if(node instanceof CheckboxMenuItem checkbox) {
             // Publish after TrayManager finishes and the state supplier is current
             checkbox.activate(() -> emitToggleState(checkbox));
         }
@@ -198,12 +188,10 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
             addProperty(properties, propertyNames, "children-display", "submenu");
         }
 
-        if(node instanceof StandardMenuItem) {
-            StandardMenuItem item = (StandardMenuItem)node;
+        if(node instanceof StandardMenuItem item) {
             addProperty(properties, propertyNames, "label", item.getLabel());
             addProperty(properties, propertyNames, "enabled", item.isEnabled());
-        } else if(node instanceof CheckboxMenuItem) {
-            CheckboxMenuItem checkbox = (CheckboxMenuItem) node;
+        } else if(node instanceof CheckboxMenuItem checkbox) {
             addProperty(properties, propertyNames, "label", checkbox.getLabel());
             addProperty(properties, propertyNames, "toggle-type", "checkmark");
             addProperty(properties, propertyNames, "toggle-state", checkbox.isChecked() ? 1 : 0);
@@ -217,7 +205,7 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     }
 
     private void index(MenuNode node) {
-        if(nodes.containsKey(node.getId())) {
+        if(node.getId() != 0 && nodes.containsKey(node.getId())) {
             throw new IllegalArgumentException("Duplicate DBusMenu id " + node.getId());
         }
         nodes.put(node.getId(), node);
@@ -228,6 +216,11 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
 
     private int nextId() {
         return nextItemId++;
+    }
+    
+    private UInt32 nextLayoutRevision() {
+        layoutRevision = new UInt32(layoutRevision.longValue() + 1L);
+        return layoutRevision;
     }
 
     private MenuNode item(String label, Runnable action) {

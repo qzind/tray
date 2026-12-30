@@ -335,10 +335,11 @@ public class SiteManagerDialog extends BasicDialog implements Runnable {
 
     @Override
     public void setVisible(boolean visible) {
-        if (visible && !readerThread.isAlive()) {
-            threadRunning.set(true);
-            readerThread = new Thread(this);
-            readerThread.start();
+        if (visible) {
+            if(!readerThread.isAlive()) {
+                readerThread = new Thread(this);
+                readerThread.start();
+            }
         } else {
             threadRunning.set(false);
         }
@@ -508,8 +509,6 @@ public class SiteManagerDialog extends BasicDialog implements Runnable {
     }
 
     public void run() {
-        threadRunning.set(true);
-
         File allowFile = FileUtilities.getFile(Constants.ALLOW_FILE, true);
         File allowFileShare = FileUtilities.getFile(Constants.ALLOW_FILE, false);
 
@@ -522,29 +521,26 @@ public class SiteManagerDialog extends BasicDialog implements Runnable {
         blockTick = blockTick < 0? 0:blockTick;
 
         // Reads the certificate allowed/blocked files and updates the certificate listing
+        threadRunning.set(true);
         while(threadRunning.get()) {
-            if (isVisible()) {
-                if (allowFile.lastModified() > allowTick
-                        || (allowFileShare != null && allowFileShare.lastModified() > allowTick)) {
-                    allowTick = Math.max(allowFile.lastModified(), (allowFileShare == null? 0:allowFileShare.lastModified()));
-                    readCertificates(allowList, allowFileShare, false);
-                    readCertificates(allowList, allowFile, true);
-                } else if (blockFile.lastModified() > blockTick
-                        || (blockFileShare != null && blockFileShare.lastModified() > blockTick)) {
-                    blockTick = Math.max(blockFile.lastModified(), (blockFileShare == null? 0:blockFileShare.lastModified()));
-                    readCertificates(blockList, blockFileShare, false);
-                    readCertificates(blockList, blockFile, true);
-                } else {
-                    sleep(2000);
-                }
-
-                if (initialSelection) {
-                    selectFirst();
-                    initialSelection = false;
-                }
+            if (allowFile.lastModified() > allowTick
+                    || (allowFileShare != null && allowFileShare.lastModified() > allowTick)) {
+                allowTick = Math.max(allowFile.lastModified(), (allowFileShare == null? 0:allowFileShare.lastModified()));
+                readCertificates(allowList, allowFileShare, false);
+                readCertificates(allowList, allowFile, true);
+            } else if (blockFile.lastModified() > blockTick
+                    || (blockFileShare != null && blockFileShare.lastModified() > blockTick)) {
+                blockTick = Math.max(blockFile.lastModified(), (blockFileShare == null? 0:blockFileShare.lastModified()));
+                readCertificates(blockList, blockFileShare, false);
+                readCertificates(blockList, blockFile, true);
             }
+
+            if (initialSelection) {
+                selectFirst();
+                initialSelection = false;
+            }
+            sleep(2000);
         }
-        threadRunning.set(false);
     }
 
     public void sleep(int millis) {

@@ -7,8 +7,11 @@ import org.apache.commons.ssl.Base64;
 import org.apache.commons.ssl.X509CertificateChainBuilder;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.x500.style.BCStyle;
+import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.jce.PrincipalUtil;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.openssl.PEMParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import qz.App;
@@ -49,8 +52,9 @@ public class Certificate {
         }
     }
 
-    public static ArrayList<Certificate> rootCAs = new ArrayList<>();
-    public static Certificate builtIn;
+    static LinkedHashSet<Certificate> rootCAs = new LinkedHashSet<>();
+    static Certificate builtIn;
+
     private static CertPathValidator validator;
     private static CertificateFactory factory;
     private static boolean trustBuiltIn = false;
@@ -127,7 +131,6 @@ public class Certificate {
                                                           "W9P3C48mvwTxYZJFOu0N9UBLLg==\n" +
                                                           "-----END CERTIFICATE-----");
 
-            builtIn.valid = true;
             setTrustBuiltIn(true);
             scanAdditionalCAs();
         }
@@ -136,7 +139,7 @@ public class Certificate {
         }
     }
 
-    public static void scanAdditionalCAs() {
+    public static synchronized void scanAdditionalCAs() {
         ArrayList<Map.Entry<Path, String>> certPaths = new ArrayList<>();
         // First, look for "authcert.override", "-DtrustedRootCert"
         certPaths.addAll(FileUtilities.parseDelimitedPaths(PrefsSearch.getString(ArgValue.AUTHCERT_OVERRIDE, App.getTrayProperties())));
@@ -151,10 +154,9 @@ public class Certificate {
                         Certificate caCert = new Certificate(FileUtilities.readLocalFile(certPath.getKey()));
                         caCert.rootCA = true;
                         caCert.valid = true;
-                        if(!rootCAs.contains(caCert)) {
+                        if(rootCAs.add(caCert)) {
                             log.debug("Adding CA certificate: CN={}, O={} ({})",
                                       caCert.getCommonName(), caCert.getOrganization(), caCert.getFingerprint());
-                            rootCAs.add(caCert);
                         } else {
                             log.warn("CA cert exists, skipping: {}", certPath.getKey());
                         }
@@ -173,26 +175,15 @@ public class Certificate {
         this(new String(Files.readAllBytes(path), Charsets.UTF_8));
     }
 
-    /** Decodes a certificate and intermediate certificate from the given string */
+    /** Decodes a certificate and intermediate certificates from the given string */
     public Certificate(String in) throws CertificateException {
         try {
             // Assume someone else's cert until proven otherwise
             thirdParty = true;
 
-            //Strip beginning and end
-            String[] split = in.split("--START INTERMEDIATE CERT--");
-            byte[] serverCertificate = Base64.decodeBase64(split[0].replaceAll(X509Constants.BEGIN_CERT, "").replaceAll(X509Constants.END_CERT, ""));
-
-            X509Certificate theIntermediateCertificate;
-            if (split.length == 2) {
-                byte[] intermediateCertificate = Base64.decodeBase64(split[1].replaceAll(X509Constants.BEGIN_CERT, "").replaceAll(X509Constants.END_CERT, ""));
-                theIntermediateCertificate = (X509Certificate)factory.generateCertificate(new ByteArrayInputStream(intermediateCertificate));
-            } else {
-                theIntermediateCertificate = null; //Self-signed
-            }
-
-            //Generate cert
-            theCertificate = (X509Certificate)factory.generateCertificate(new ByteArrayInputStream(serverCertificate));
+            List<X509Certificate> certificates = parseCertificates(in);
+            theCertificate = certificates.get(0);
+            List<X509Certificate> intermediateCertificates = certificates.subList(1, certificates.size());
             commonName = getSubjectX509Principal(theCertificate, BCStyle.CN);
             if(commonName.isEmpty()) {
                 throw new CertificateException("Common Name cannot be blank.");
@@ -208,15 +199,16 @@ public class Certificate {
             organization = getSubjectX509Principal(theCertificate, BCStyle.O);
             validFrom = theCertificate.getNotBefore().toInstant();
             validTo = theCertificate.getNotAfter().toInstant();
+            LinkedHashSet<Certificate> trustedRoots = snapshotRootCAs();
 
             // Check trust anchor against all root certs
             Certificate foundRoot = null;
             if(!this.rootCA) {
-                for(Certificate rootCA : rootCAs) {
+                for(Certificate rootCA : trustedRoots) {
                     HashSet<X509Certificate> chain = new HashSet<>();
                     try {
                         chain.add(rootCA.theCertificate);
-                        if (theIntermediateCertificate != null) { chain.add(theIntermediateCertificate); }
+                        chain.addAll(intermediateCertificates);
                         X509Certificate[] x509Certificates = X509CertificateChainBuilder.buildPath(theCertificate, chain);
 
                         Set<TrustAnchor> anchor = new HashSet<>();
@@ -241,6 +233,7 @@ public class Certificate {
 
             // Check for expiration
             Instant now = Instant.now();
+            // TODO: move this assignment outside the condition
             if (expired = (validFrom.isAfter(now) || validTo.isBefore(now))) {
                 log.warn("Certificate is expired: CN={}, O={} ({})", getCommonName(), getOrganization(), getFingerprint());
                 valid = false;
@@ -248,9 +241,7 @@ public class Certificate {
 
             // If cert matches a rootCA trust it blindly
             // If cert is chained to a 3rd party rootCA, trust it blindly as well
-            Iterator<Certificate> allCerts = rootCAs.iterator();
-            while(allCerts.hasNext()) {
-                Certificate cert = allCerts.next();
+            for(Certificate cert : trustedRoots) {
                 if(cert.equals(this) || (cert.equals(foundRoot) && !cert.equals(builtIn))) {
                     log.debug("Adding {} to {} list", cert.toString(), Constants.ALLOW_FILE);
                     if(!isSaved()) {
@@ -264,7 +255,11 @@ public class Certificate {
             readRenewalInfo();
             CRL qzCrl = CRL.getInstance();
             if (qzCrl.isLoaded()) {
-                if (qzCrl.isRevoked(getFingerprint()) || (theIntermediateCertificate != null && qzCrl.isRevoked(makeThumbPrint(theIntermediateCertificate)))) {
+                boolean revoked = false;
+                for(X509Certificate certificate : certificates) {
+                    revoked |= qzCrl.isRevoked(makeThumbPrint(certificate));
+                }
+                if(revoked) {
                     log.error("Certificate has been revoked and can no longer be used: CN={}, O={} ({})", getCommonName(), getOrganization(), getFingerprint());
                     valid = false;
                 }
@@ -278,6 +273,29 @@ public class Certificate {
             certificateException.initCause(e);
             throw certificateException;
         }
+    }
+
+    static List<X509Certificate> parseCertificates(String in) throws CertificateException {
+        List<X509Certificate> certificates = new ArrayList<>();
+        JcaX509CertificateConverter converter = new JcaX509CertificateConverter().setProvider("BC");
+
+        try(PEMParser parser = new PEMParser(new StringReader(in))) {
+            Object object;
+            while((object = parser.readObject()) != null) {
+                if(!(object instanceof X509CertificateHolder)) {
+                    throw new CertificateException("Unsupported PEM object: " + object.getClass().getSimpleName());
+                }
+                certificates.add(converter.getCertificate((X509CertificateHolder)object));
+            }
+        }
+        catch(IOException e) {
+            throw new CertificateException(e);
+        }
+
+        if(certificates.isEmpty()) {
+            throw new CertificateException("No certificates found");
+        }
+        return certificates;
     }
 
     private void readRenewalInfo() throws Exception {
@@ -503,26 +521,31 @@ public class Certificate {
         return super.equals(obj);
     }
 
-    public static void setTrustBuiltIn(boolean trustBuiltIn) {
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(data(true));
+    }
+
+    /**
+     * Treats the builtIn <code>Certificate</code> as the first, valid, trusted rootCA
+     */
+    public static synchronized void setTrustBuiltIn(boolean trustBuiltIn) {
         if(trustBuiltIn) {
-            if (!rootCAs.contains(builtIn)) {
-                log.debug("Adding internal CA certificate: CN={}, O={} ({})",
-                          builtIn.getCommonName(), builtIn.getOrganization(), builtIn.getFingerprint());
-                builtIn.rootCA = true;
-                builtIn.valid = true;
-                rootCAs.add(0, builtIn);
-            }
+            rootCAs.addFirst(builtIn);
+            builtIn.rootCA = true;
+            builtIn.valid = true;
+            log.debug("Added internal CA certificate: CN={}, O={} ({})",
+                      builtIn.getCommonName(), builtIn.getOrganization(), builtIn.getFingerprint());
         } else {
-            if (rootCAs.contains(builtIn)) {
-                log.debug("Removing internal CA certificate: CN={}, O={} ({})",
+            if(rootCAs.remove(builtIn)) {
+                log.debug("Removed internal CA certificate: CN={}, O={} ({})",
                           builtIn.getCommonName(), builtIn.getOrganization(), builtIn.getFingerprint());
-                rootCAs.remove(builtIn);
             }
         }
         Certificate.trustBuiltIn = trustBuiltIn;
     }
 
-    public static boolean isTrustBuiltIn() {
+    public static synchronized boolean isTrustBuiltIn() {
         return trustBuiltIn;
     }
 
@@ -530,8 +553,29 @@ public class Certificate {
         return thirdParty;
     }
 
-    public static boolean hasAdditionalCAs() {
-        return rootCAs.size() > (isTrustBuiltIn() ? 1 : 0);
+    public static synchronized boolean hasAdditionalCAs() {
+        return rootCAs.size() > (trustBuiltIn ? 1 : 0);
+    }
+
+    /**
+     * Snapshot a thread-safe copy of <code>rootCAs</code>
+     * <p>
+     * Certificate constructors are instance-based (non-static) and rely on <code>rootCAs</code> for trust calculation.
+     * However, they can't easily lock on <code>rootCAs</code> without introducing potential deadlocks conditions.  Instead,
+     * we'll copy under the same static synchronized lock used by other functions.
+     * </p>
+     */
+    static synchronized LinkedHashSet<Certificate> snapshotRootCAs() {
+        return new LinkedHashSet<>(rootCAs);
+    }
+
+    static synchronized void setRootCAs(Collection<Certificate> certs) {
+        rootCAs.clear();
+        rootCAs.addAll(certs);
+    }
+
+    static synchronized void setRootCAs(Certificate ... certs) {
+        setRootCAs(List.of(certs));
     }
 
     private static String getSubjectX509Principal(X509Certificate cert, ASN1ObjectIdentifier key) {
@@ -545,5 +589,4 @@ public class Certificate {
         }
         return "";
     }
-
 }

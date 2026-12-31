@@ -1,53 +1,40 @@
 package qz.ui.tray.linux.menu;
 
-import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 
- class CheckboxMenuItem implements MenuNode {
+/**
+ * A <code>CheckboxMenuItem</code> is a D-Bus <code>MenuItem</code> with a toggleable checked state
+ */
+class CheckboxMenuItem extends MenuItem {
+    private final BooleanSupplier checked;
+    // The completion callback runs after the requested state change finishes
+    private final BiConsumer<Boolean, Runnable> action;
+    private final BooleanSupplier enabled;
 
-    private final int id;
-    private final String label;
-     private final BooleanSupplier checked;
-     // The completion callback runs after the requested state change finishes
-     private final BiConsumer<Boolean, Runnable> action;
-     private final BooleanSupplier enabled;
-
-     CheckboxMenuItem(int id, String label, BooleanSupplier checked, BiConsumer<Boolean, Runnable> action,
-                      BooleanSupplier enabled) {
-        this.id = id;
-        this.label = label;
+    CheckboxMenuItem(int id, String label, BooleanSupplier checked, BiConsumer<Boolean, Runnable> action, BooleanSupplier enabled) {
+        super(id, label, NO_ACTION);
         this.checked = checked;
-         this.action = action;
-         this.enabled = enabled;
+        this.action = action;
+        this.enabled = enabled;
     }
 
-    @Override
-    public int getId() {
-        return id;
+    boolean isChecked() {
+        return checked.getAsBoolean();
     }
 
-    @Override
-    public List<MenuNode> getChildren() {
-        return List.of();
+    int getState() {
+        return isChecked() ? 1 : 0;
     }
 
-    String getLabel() {
-        return label;
+    boolean isEnabled() {
+        return enabled.getAsBoolean();
     }
 
-     boolean isChecked() {
-         return checked.getAsBoolean();
-     }
-
-     boolean isEnabled() {
-         return enabled.getAsBoolean();
+    void activate(Runnable completion) {
+        if (isEnabled()) {
+            // Request the inverse of the current authoritative state
+            action.accept(!isChecked(), completion);
+        }
     }
-
-     void activate(Runnable completion) {
-         if (isEnabled()) {
-             // Request the inverse of the current authoritative state
-             action.accept(!isChecked(), completion);
-         }
-     }
  }

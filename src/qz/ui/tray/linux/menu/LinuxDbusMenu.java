@@ -6,6 +6,7 @@ import org.freedesktop.dbus.exceptions.DBusException;
 import org.freedesktop.dbus.messages.DBusSignal;
 import org.freedesktop.dbus.types.UInt32;
 import org.freedesktop.dbus.types.Variant;
+import qz.common.Constants;
 
 import javax.swing.*;
 import java.awt.*;
@@ -14,8 +15,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -29,43 +29,42 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     private static final String STATUS = "normal";
     private static final String EVENT_CLICKED = "clicked";
 
-    private final Map<Integer, MenuNode> nodes = new LinkedHashMap<>();
-    // The no-op allows menu construction before
-    // a dbus connection exists
-    private Consumer<DBusSignal> signalEmitter = signal -> {};
+    private final Map<Integer, MenuItem> nodes = new LinkedHashMap<>();
+    // The no-op allows menu construction before a D-bus connection exists
+    private Consumer<DBusSignal> signalEmitter;
     // Layout revision returned by GetLayout
-    private UInt32 layoutRevision = new UInt32(1L);
-    private int nextItemId = 1;
+    private final AtomicUint32 revision = new AtomicUint32(1L);
+    private final AtomicInteger itemId = new AtomicInteger(0);
 
     public void setJPopupMenu(JPopupMenu popup) {
-        index(new RootMenuItem(ROOT_ID,
+        index(new Menu(ROOT_ID, Constants.ABOUT_TITLE,
                                Arrays.stream(popup.getComponents())
-                                       .map(this::wrap)
-                                       .collect(Collectors.toList())));
+                                               .map(this::wrap)
+                                               .collect(Collectors.toList())));
         // Inform 
         try {
-            signalEmitter.accept(new LayoutUpdated(OBJECT_PATH, nextLayoutRevision(), ROOT_ID));
+            signalEmitter.accept(new LayoutUpdated(OBJECT_PATH, revision.increment(), ROOT_ID));
         } catch(DBusException e) {
             log.warn("Could not emit 'LayoutUpdated' signal to D-Bus {}", OBJECT_PATH, e);
         }
     }
 
-    private MenuNode wrap(Component c) {
+    private MenuItem wrap(Component c) {
         /* TODO: doClick() needs to be run on EDT */
         return switch(c) {
             /* TODO: checkbox click is not firing */
-            case JCheckBoxMenuItem b -> checkbox(b.getText(), b::getState, (_, _) -> b.doClick());
-            case JMenu m -> submenu(m.getText(),Arrays.stream(m.getMenuComponents())
+            case JCheckBoxMenuItem b -> new CheckboxMenuItem(itemId.incrementAndGet(), b.getText(), b::getState, (_, _) -> b.doClick(), () -> true);
+            case JMenu m -> new Menu(itemId.incrementAndGet(), m.getText(), Arrays.stream(m.getMenuComponents())
                     .map(this::wrap)
                     .collect(Collectors.toList()));
-            case JMenuItem i -> item(i.getText(), i::doClick);
-            case JSeparator _ -> separator();
+            case JMenuItem i -> new MenuItem(itemId.incrementAndGet(), i.getText(), i::doClick);
+            case JSeparator _ -> new Separator(itemId.incrementAndGet());
             default -> throw new UnsupportedOperationException("Cannot convert '" + c.getClass().getSimpleName() + "' to D-Bus menu");
         };
     }
 
     public LinuxDbusMenu() {
-        index(new RootMenuItem(ROOT_ID, List.of(item("hello world!", null))));
+        index(new Menu(ROOT_ID, Constants.ABOUT_TITLE, List.of(new MenuItem(itemId.incrementAndGet(), "Loading...", MenuItem.NO_ACTION))));
     }
 
     @Override
@@ -89,7 +88,7 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
         // which keeps the DBusMenu signatures aligned with libdbusmenu:
         // https://hypfvieh.github.io/dbus-java/variant-handling.html
         LinuxDbusMenuLayoutItem layout = getItem(parentId, recursionDepth, propertyNames);
-        return new LinuxDbusMenuLayout(layoutRevision, layout);
+        return new LinuxDbusMenuLayout(revision.increment(), layout);
     }
 
     @Override
@@ -112,15 +111,15 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     @Override
     public void event(int id, String eventId, Variant<?> data, UInt32 timestamp) {
         // DBusMenu sends activation through Event/EventGroup.
-        MenuNode node = nodes.get(id);
+        MenuItem item = nodes.get(id);
         if(!EVENT_CLICKED.equals(eventId)) {
             return;
         }
-        if(node instanceof StandardMenuItem) {
-            ((StandardMenuItem)node).activate();
-        } else if(node instanceof CheckboxMenuItem checkbox) {
+        if(item instanceof CheckboxMenuItem checkbox) {
             // Publish after TrayManager finishes and the state supplier is current
             checkbox.activate(() -> emitToggleState(checkbox));
+        } else {
+            item.activate();
         }
     }
 
@@ -147,8 +146,8 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
     }
 
     private LinuxDbusMenuLayoutItem getItem(int id, int recursionDepth, String[] propertyNames) {
-        MenuNode node = nodes.get(id);
-        if(node == null) {
+        MenuItem item = nodes.get(id);
+        if(item == null) {
             return new LinuxDbusMenuLayoutItem(id, new LinkedHashMap<>(), new Variant<?>[0]);
         }
 
@@ -156,92 +155,57 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
 
         if(recursionDepth != 0) {
             int childDepth = recursionDepth < 0 ? recursionDepth : recursionDepth - 1;
-            for(MenuNode child : node.getChildren()) {
-                children.add(new Variant<>(getItem(child.getId(), childDepth, propertyNames)));
+            for(MenuItem child : item.getChildren()) {
+                children.add(new Variant<>(getItem(child.id(), childDepth, propertyNames)));
             }
         }
 
         return new LinuxDbusMenuLayoutItem(
-                node.getId(),
-                getProperties(node, propertyNames),
+                item.id(),
+                getProperties(item, propertyNames),
                 children.toArray(new Variant<?>[0])
         );
     }
 
     private Map<String, Variant<?>> getProperties(int id, String[] propertyNames) {
-        MenuNode node = nodes.get(id);
-        return node == null ? new LinkedHashMap<>() : getProperties(node, propertyNames);
+        MenuItem item = nodes.get(id);
+        return item == null ? new LinkedHashMap<>() : getProperties(item, propertyNames);
     }
 
-    private Map<String, Variant<?>> getProperties(MenuNode node, String[] propertyNames) {
+    private Map<String, Variant<?>> getProperties(MenuItem item, String[] propertyNames) {
         // DBusMenu item properties are a{sv}, so dbus-java represents each value
         // with Variant<?> while Java keeps the dictionary as a Map
         Map<String, Variant<?>> properties = new LinkedHashMap<>();
 
-        if(node instanceof SeparatorMenuItem) {
-            addProperty(properties, propertyNames, "type", "separator");
-            addProperty(properties, propertyNames, "visible", true);
-            return properties;
+        switch(item) {
+            case Separator _:
+                addProperty(properties, propertyNames, "type", "separator");
+                addProperty(properties, propertyNames, "visible", true);
+                return properties;
+            case Menu _:
+                addProperty(properties, propertyNames, "children-display", "submenu");
+                break;
+            case CheckboxMenuItem checkbox:
+                addProperty(properties, propertyNames, "toggle-type", "checkmark");
+                addProperty(properties, propertyNames, "toggle-state", checkbox.getState());
+                break;
+            default:
         }
 
-        if(!node.getChildren().isEmpty()) {
-            addProperty(properties, propertyNames, "children-display", "submenu");
-        }
-
-        if(node instanceof StandardMenuItem item) {
-            addProperty(properties, propertyNames, "label", item.getLabel());
-            addProperty(properties, propertyNames, "enabled", item.isEnabled());
-        } else if(node instanceof CheckboxMenuItem checkbox) {
-            addProperty(properties, propertyNames, "label", checkbox.getLabel());
-            addProperty(properties, propertyNames, "toggle-type", "checkmark");
-            addProperty(properties, propertyNames, "toggle-state", checkbox.isChecked() ? 1 : 0);
-            addProperty(properties, propertyNames, "enabled", checkbox.isEnabled());
-        } else {
-            addProperty(properties, propertyNames, "enabled", true);
-        }
-
+        addProperty(properties, propertyNames, "label", item.getLabel());
+        addProperty(properties, propertyNames, "enabled", item.isEnabled());
         addProperty(properties, propertyNames, "visible", true);
         return properties;
     }
 
-    private void index(MenuNode node) {
-        if(node.getId() != 0 && nodes.containsKey(node.getId())) {
-            throw new IllegalArgumentException("Duplicate DBusMenu id " + node.getId());
+    private void index(MenuItem item) {
+        if(item.id() != 0 && nodes.containsKey(item.id())) {
+            throw new IllegalArgumentException("Duplicate DBusMenu id " + item.id());
         }
-        nodes.put(node.getId(), node);
-        for(MenuNode child : node.getChildren()) {
+        nodes.put(item.id(), item);
+        for(MenuItem child : item.getChildren()) {
             index(child);
         }
-    }
-
-    private int nextId() {
-        return nextItemId++;
-    }
-    
-    private UInt32 nextLayoutRevision() {
-        layoutRevision = new UInt32(layoutRevision.longValue() + 1L);
-        return layoutRevision;
-    }
-
-    private MenuNode item(String label, Runnable action) {
-        return StandardMenuItem.item(nextId(), label, action);
-    }
-
-    private MenuNode checkbox(String label, BooleanSupplier checked, BiConsumer<Boolean, Runnable> action) {
-        return checkbox(label, checked, action, () -> true);
-    }
-
-    private MenuNode checkbox(String label, BooleanSupplier checked, BiConsumer<Boolean, Runnable> action,
-                              BooleanSupplier enabled) {
-        return new CheckboxMenuItem(nextId(), label, checked, action, enabled);
-    }
-
-    private MenuNode separator() {
-        return new SeparatorMenuItem(nextId());
-    }
-
-    private MenuNode submenu(String label, List<MenuNode> children) {
-        return StandardMenuItem.submenu(nextId(), label, children);
     }
 
     private void addProperty(Map<String, Variant<?>> properties, String[] propertyNames, String name, Object value) {
@@ -263,14 +227,14 @@ public class LinuxDbusMenu implements CanonicalDbusMenu {
             signalEmitter.accept(new ItemsPropertiesUpdated(
                     OBJECT_PATH,
                     new LinuxDbusMenuPropertyGroup[] {
-                            new LinuxDbusMenuPropertyGroup(checkbox.getId(), properties)
+                            new LinuxDbusMenuPropertyGroup(checkbox.id(), properties)
                     },
                     // No properties are removed by a checkbox state change
                     new LinuxDbusMenuRemovedPropertyGroup[0]
             ));
         }
         catch(Exception e) {
-            log.warn("Unable to update DBusMenu toggle state for item {}", checkbox.getId(), e);
+            log.warn("Unable to update DBusMenu toggle state for item {}", checkbox.id(), e);
         }
     }
 

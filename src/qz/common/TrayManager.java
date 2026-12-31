@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.TimerTask;
 import java.util.concurrent.TimeUnit;
 
+import static qz.App.getUserPrefs;
 import static qz.ui.component.IconCache.Icon.*;
 import static qz.ui.ThemeUtilities.*;
 import static qz.utils.ArgValue.*;
@@ -135,6 +136,15 @@ public class TrayManager {
             confirmDialog = new ConfirmDialog(null, "Please Confirm", iconCache);
             componentList.add(confirmDialog);
 
+            sitesDialog = new SiteManagerDialog("Site Manager", iconCache, getUserPrefs());
+            componentList.add(sitesDialog);
+
+            logDialog = new LogDialog("Log Viewer", iconCache, getUserPrefs());
+            componentList.add(logDialog);
+
+            aboutDialog = new AboutDialog("About", iconCache);
+            componentList.add(aboutDialog);
+
             // Detect theme changes
             new ThemeMonitor().startPolling(1000).onChange(this::refreshTheme);
         }
@@ -211,8 +221,6 @@ public class TrayManager {
         JMenuItem sitesItem = new JMenuItem("Site Manager...", iconCache.getIcon(SAVED_ICON));
         sitesItem.setMnemonic(KeyEvent.VK_M);
         sitesItem.addActionListener(savedListener);
-        sitesDialog = new SiteManagerDialog(sitesItem, iconCache, getUserPrefs());
-        componentList.add(sitesDialog);
 
         JMenuItem diagnosticMenu = new JMenu("Diagnostic");
 
@@ -264,8 +272,6 @@ public class TrayManager {
         logItem.setMnemonic(KeyEvent.VK_L);
         logItem.addActionListener(logListener);
         diagnosticMenu.add(logItem);
-        logDialog = new LogDialog(logItem, iconCache, getUserPrefs());
-        componentList.add(logDialog);
 
         JMenuItem zipLogs = new JMenuItem("Zip logs (to Desktop)");
         zipLogs.setToolTipText("Zip diagnostic logs, place on Desktop");
@@ -299,8 +305,6 @@ public class TrayManager {
         JMenuItem aboutItem = new JMenuItem("About...", iconCache.getIcon(ABOUT_ICON));
         aboutItem.setMnemonic(KeyEvent.VK_B);
         aboutItem.addActionListener(aboutListener);
-        aboutDialog = new AboutDialog(aboutItem, iconCache);
-        componentList.add(aboutDialog);
 
         if (SystemUtilities.isMac()) {
             MacUtilities.registerHandler(Desktop.Action.APP_ABOUT, aboutListener);
@@ -365,14 +369,14 @@ public class TrayManager {
     };
 
     private final ActionListener anonymousListener = e -> {
-        boolean checkBoxState = true;
+        boolean blocked = true;
         if (e.getSource() instanceof JCheckBoxMenuItem) {
-            checkBoxState = ((JCheckBoxMenuItem)e.getSource()).getState();
+            blocked = ((JCheckBoxMenuItem)e.getSource()).getState();
         }
 
-        log.debug("Block unsigned: {}", checkBoxState);
+        log.debug("Block unsigned: {}", blocked);
 
-        if (checkBoxState) {
+        if (blocked) {
             blackList(Certificate.UNKNOWN);
         } else {
             FileUtilities.deleteFromFile(Constants.BLOCK_FILE, Certificate.UNKNOWN.data(), true);
@@ -432,9 +436,6 @@ public class TrayManager {
         public void actionPerformed(ActionEvent e) {
             boolean showAllNotifications = getPref(TRAY_NOTIFICATIONS);
             if (!showAllNotifications || confirmDialog.prompt("Exit " + name + "?")) {
-                if(tray != null) {
-                    tray.dispose();
-                }
                 exit(0);
             } else {
                 if(e instanceof MacUtilities.QuitActionEvent event) {
@@ -447,6 +448,9 @@ public class TrayManager {
     public void exit(int returnCode) {
         getUserPrefs().save();
         FileUtilities.cleanup();
+        if(tray != null) {
+            tray.dispose();
+        }
         System.exit(returnCode);
     }
 
@@ -568,7 +572,9 @@ public class TrayManager {
 
     public void refreshIcon(final Runnable whenDone) {
         SwingUtilities.invokeLater(() -> {
-            tray.setIcon(shownIcon);
+            if(tray != null) {
+                tray.setIcon(shownIcon);
+            }
             if(whenDone != null) {
                 whenDone.run();
             }

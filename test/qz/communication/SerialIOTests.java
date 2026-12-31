@@ -61,6 +61,28 @@ public class SerialIOTests {
     }
 
     @Test
+    public void testResponseOptionsWithoutPortSettings() throws Exception {
+        SerialOptions opts = new SerialOptions(new JSONObject("{\"rx\": {\"untilNewline\": true}}"), false);
+
+        Assert.assertNull(opts.getPortSettings());
+        Assert.assertTrue(opts.getResponseFormat().isBoundNewline());
+    }
+
+    @Test
+    public void testSendOptionsKeepOpenPortSettings() throws Exception {
+        SerialOptions.PortSettings open = new SerialOptions(new JSONObject("{\"baudRate\": \"115200\", \"encoding\": \"ISO-8859-1\"}"), true).getPortSettings();
+
+        SerialOptions rxOnly = new SerialOptions(new JSONObject("{\"rx\": {\"untilNewline\": true}}"), false, open);
+        Assert.assertNull(rxOnly.getPortSettings());
+        Assert.assertEquals(rxOnly.getResponseFormat().getEncoding(), StandardCharsets.ISO_8859_1);
+
+        SerialOptions encodingOnly = new SerialOptions(new JSONObject("{\"encoding\": \"UTF-16LE\", \"rx\": {}}"), false, open);
+        Assert.assertEquals(encodingOnly.getPortSettings().getEncoding(), StandardCharsets.UTF_16LE);
+        Assert.assertEquals(encodingOnly.getPortSettings().getBaudRate(), 115200);
+        Assert.assertEquals(encodingOnly.getResponseFormat().getEncoding(), StandardCharsets.UTF_16LE);
+    }
+
+    @Test
     public void testEmptyBoundedResponseDoesNotBlockLaterResponses() throws Exception {
         JSONObject optsJson = new JSONObject("{\"rx\": {\"start\": \"0x02\", \"end\": \"0x0D\"}}");
         SerialIO io = createSerialIO(new byte[] {0x02, 0x0D}, new SerialOptions(optsJson, true));
